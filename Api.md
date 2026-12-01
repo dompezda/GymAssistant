@@ -2,7 +2,7 @@
 
 This document describes the current HTTP API exposed by the GymAssistant backend.
 
-The API is implemented as a .NET 9 Minimal API and application endpoints use the `/api` prefix.
+The API is implemented as a .NET 10 Minimal API and application endpoints use the `/api` prefix.
 
 Local frontend currently calls the API at:
 
@@ -166,7 +166,7 @@ Requests an Identity password-reset link.
 
 - `200 OK` — same confirmation message whether the account exists or not; an email is sent only for an existing account.
 - `400 Bad Request` — email is empty/whitespace.
-- SMTP failures are not currently mapped to a stable error response.
+- SMTP failures reach the global exception handler and can return HTTP 500 for existing accounts, leaving an enumeration risk (P0-07).
 
 The backend generates a token with `GeneratePasswordResetTokenAsync`, builds a link using configured `Frontend:Origin` and URL-encoded `userId`/`token`, then calls `IEmailSender`. In Development, MailKit sends to Mailpit at `localhost:1025`; view messages at `http://localhost:8025`. Mailpit does not deliver real email.
 
@@ -188,7 +188,7 @@ Uses a token from the email link to set a new Identity password.
 - `400 Bad Request` — missing data, unknown user, invalid token, or password validation failure.
 - When Identity rejects the reset, the current implementation returns an array of `{ "code": "...", "description": "..." }` errors. Unknown users and missing inputs currently return plain-text error messages instead; response unification remains open.
 
-`ResetPasswordAsync` performs token verification and Identity password-policy validation. The password is sent in the HTTPS request body in production; it must never be included in the reset URL.
+`ResetPasswordAsync` performs token verification and Identity password-policy validation. After a successful reset, all non-revoked refresh tokens for that user are revoked and saved. Already-issued access JWTs remain valid until expiry. The password is sent in the HTTPS request body in production; it must never be included in the reset URL.
 
 ---
 
@@ -330,7 +330,7 @@ IsSystem = false
 }
 ```
 
-System exercises are not created through this normal user endpoint. A dedicated seed/admin strategy for the system catalog is still planned.
+System exercises are not created through this normal user endpoint. The initial system catalog is seeded (100 exercises deployed); ongoing catalog maintenance/versioning is tracked in P2-11 in [todo.md](todo.md).
 
 ---
 
@@ -742,11 +742,11 @@ Registration uses the centralized API base URL but intentionally calls the publi
 
 # Current limitations
 
-- A production-safe seed/admin flow for creating and maintaining system exercises is still required.
-- Existing demo data may need to be reset before the production-ready release.
-- Access JWTs are stored in `localStorage`; the production storage model still needs an explicit security decision.
-- Authentication integration tests, some remaining workout-template edge cases and broader two-user data-isolation coverage are not implemented yet. Workout-template PATCH integration tests cover validation, system exercises, missing templates and ownership isolation. Workout-session integration tests cover GET details/list, session creation, adding/deleting exercises, set PATCH, lifecycle restrictions, ownership boundaries and finish idempotency. Further testing of set-id reuse across different exercises remains.
-- If explicit logout cannot reach the backend, frontend state is cleared locally but the server-side refresh token may remain valid until it expires or is later revoked.
-- Password reset, email confirmation, external providers, roles and broader account-management features are outside the current MVP.
-- Most validation is currently implemented directly inside endpoint handlers or ASP.NET Core Identity; FluentValidation is not integrated yet.
-- Trainer mode, statistics and charts are planned but not implemented yet.
+- Initial system exercise seeding is implemented; ongoing catalog maintenance is tracked in P2-11.
+- Password reset is implemented and locally tested; production SMTP and end-to-end verification remain open (P0-01, P0-03). Email confirmation is a release blocker (P0-04).
+- Auth integration tests cover registration, login and password recovery/reset, including refresh-token revocation. Refresh/logout edge cases and broader ownership and concurrency tests remain open (P1-03, P1-23, P0-09).
+- Access JWTs remain in localStorage; storage review and offline logout hardening remain open (P1-04, P1-05).
+- Global unexpected-error handling is implemented; expected error contracts remain heterogeneous (P1-20).
+- Validation is currently in endpoint handlers and Identity. No commitment to FluentValidation or later major features is implied.
+
+See [todo.md](todo.md) for the authoritative backlog and [ROADMAP.md](ROADMAP.md) for release gates.

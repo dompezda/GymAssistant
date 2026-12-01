@@ -29,7 +29,7 @@ Implemented authentication currently includes:
 - system/private exercise ownership enforced by both API rules and a database check constraint,
 - backend integration-test infrastructure based on `WebApplicationFactory` and SQLite in-memory, including unauthenticated exercise access and two-user private-exercise visibility coverage.
 
-Password reset is implemented, manually verified locally (9 November 2026), and partially covered by integration tests (10 November 2026). Email confirmation, external providers and roles remain outside the current MVP scope.
+Password reset is implemented, manually verified locally (9 November 2026), and partially covered by integration tests (10 November 2026). Email confirmation is not implemented and is required before public release (P0-04). External providers and roles are outside the current 1.X commitment.
 
 ## Registration flow
 
@@ -88,6 +88,8 @@ Both password-reset endpoints are public and implemented in `AuthEndpoints`.
 - The full happy-path flow was verified manually on 9 November 2026: request email, read Mailpit message, follow link and submit new password. Auth integration tests were added on 10 November 2026 using a `FakeEmailSender`; they cover registration, login, forgot-password responses and email generation, password reset success, reused/invalid tokens and revocation of active refresh tokens. Additional expired-token and refresh/logout edge-case tests remain to be added.
 
 **Not yet production-ready:** SMTP TLS/authentication and a real delivery provider, handling and logging delivery failures without leaking account existence, rate limiting/abuse protection, consistent non-enumerating error handling, avoiding reset-token exposure to logs/referrers, and additional integration tests. Frontend password-reset forms now guard duplicate submissions. `EmailSender` currently explicitly uses `SecureSocketOptions.None`; the `UseSsl` option is defined but not used.
+
+Successful password reset revokes all non-revoked refresh tokens belonging to the user. Existing access JWTs remain valid until expiry; the current implementation does not immediately invalidate them.
 
 ## Login flow
 
@@ -269,7 +271,7 @@ OR
 
 This prevents invalid system/private ownership combinations even if an application-level bug attempts to persist one.
 
-A dedicated production-safe seed/admin strategy for creating and maintaining system exercises is still planned. Normal authenticated users are intentionally not allowed to create or edit system exercises.
+The initial catalog of 100 system exercises is seeded in production; ongoing catalog maintenance/versioning remains open (P2-11). Normal authenticated users are intentionally not allowed to create or edit system exercises.
 
 ## Integration-test coverage
 
@@ -290,14 +292,16 @@ Authenticated domain tests deliberately create Identity users and issue real acc
 
 The current `IClassFixture<GymAssistantWebApplicationFactory>` setup keeps the SQLite database alive across tests using the same factory. As the suite grows, test-data reset/isolation must be made explicit so tests do not become order-dependent or leak state into one another.
 
-## Remaining MVP / hardening work
+## Remaining authentication hardening
 
-- define the final seed/admin strategy for the system exercise catalog,
+- configure production SMTP, verify password reset, implement email confirmation, rate limiting, enumeration protection and Data Protection persistence (P0-01, P0-03, P0-04, P0-06–08),
 - extend existing auth endpoint integration tests with refresh/logout, expired-token and additional password-policy/missing-field scenarios, plus additional two-user ownership boundaries,
 - add an explicit integration-test data reset/isolation strategy as the suite grows,
 - remove temporary auth/debug behavior,
 - decide whether the access token should remain in `localStorage` for the production version,
-- optionally harden explicit logout behavior for the backend-unavailable edge case.
+- harden explicit logout behavior for the backend-unavailable edge case (P1-05).
+
+See [todo.md](todo.md) for authoritative task status.
 
 ## Security notes
 

@@ -44,8 +44,8 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 
 - **Authentication and session recovery:** short-lived JWT access tokens, refresh tokens stored as hashes in the database, `HttpOnly` refresh cookies, token rotation/revocation, and a centralized `401 → refresh → retry` flow.
 - **Authorization:** user ownership enforced server-side for workout templates, sessions, and private exercises; system exercises remain accessible to all authenticated users.
-- **Session lifecycle:** `FinishedAt` and `DiscardedAt` distinguish completed, abandoned and active workouts. The API exposes active-session lookup and idempotent discard, prevents a second active session, and blocks modifications to completed or discarded workouts.
-- **Active workout save coordination and recovery:** a parent-owned in-flight guard prevents overlapping writes and temporarily disables controls. The current v1.1-in-progress interface separates the exercise list from set-entry details; locally edited sets are PATCHed on return to the list, and failed saves keep the details view open for retry. Finishing retains failed exercise writes for retry. Manual refresh reloads server data with confirmation before discarding unsaved local edits.
+- **Session lifecycle:** `FinishedAt` and `DiscardedAt` distinguish completed, abandoned and active workouts. The API exposes active-session lookup and idempotent discard, rejects a second active session in the normal request flow (concurrent-request enforcement remains open), and blocks modifications to completed or discarded workouts.
+- **Active workout save coordination and recovery:** a parent-owned in-flight guard prevents overlapping writes and temporarily disables controls. The current interface separates the exercise list from set-entry details; locally edited sets are PATCHed on return to the list, and failed saves keep the details view open for retry. Finishing retains failed exercise writes for retry. Manual refresh reloads server data with confirmation before discarding unsaved local edits.
 - **Error diagnostics:** global exception middleware returns sanitized ProblemDetails for unhandled exceptions; console logging includes trace scopes. Integration coverage verifies HTTP 500 and absence of exception details.
 - **Integration testing:** real authenticated HTTP requests against a test host built with `WebApplicationFactory` and SQLite in-memory, including ownership and validation scenarios.
 
@@ -119,8 +119,9 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for infrastructure, DNS, deployment and cost 
 
 - [API reference](Api.md) — endpoints, request/response examples, and authorization rules.
 - [Authentication design](Authentication.md) — login, refresh, logout, token storage, and authorization flow.
-- [TODO](todo.md) — current 1.X backlog and priorities.
+- [Roadmap](ROADMAP.md) — release gates and 1.X development direction.
+- [TODO](todo.md) — authoritative 1.X task status and priorities.
 - [Deployment](DEPLOYMENT.md) — production infrastructure and cost controls.
 - [Changelog](CHANGELOG.md) — development history.
 
-**Known work in progress:** the active-workout list/details UI refactor requires regression verification and restoration or replacement of the previous horizontal swipe gesture; consistent API error presentation across screens and a backend error contract, guarding against unsaved changes when leaving the workout screen, mobile gesture edge cases, thorough failure-path testing and additional integration tests, and final review of production authentication configuration. This repository demonstrates the current implementation rather than a production-ready service.
+**Known work in progress:** the active-workout list/details UI refactor requires regression verification and restoration or replacement of the previous horizontal swipe gesture; consistent API error presentation across screens and standardization of expected backend error responses, guarding against unsaved changes when leaving the workout screen, mobile gesture edge cases, thorough failure-path testing and additional integration tests, and final review of production authentication configuration. This repository demonstrates the current implementation rather than a production-ready service.

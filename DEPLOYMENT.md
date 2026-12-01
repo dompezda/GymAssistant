@@ -29,17 +29,17 @@ Production frontend workflow `.github/workflows/azure-static-web-apps-salmon-sto
 
 ## Costs and billing
 
-- B1 portal estimate at selection: USD 13.155/month per instance (before applicable taxes, other usage and currency conversion); subscription cost analysis uses EUR. Actual bill may differ. Always On keeps API active but does not prevent SQL cold starts.
+- B1 portal estimate at selection: USD 13.155/month per instance (before applicable taxes, other usage and currency conversion); subscription cost analysis uses EUR. Actual bill may differ. Always On keeps the API active; it did not prevent cold starts on the former serverless SQL tier. Current Basic SQL does not auto-pause.
 - Monthly-Azure-Budget: EUR 20, entire Personal-Projects subscription, monthly reset, expiry 31 October 2028. Actual-cost email alerts at EUR 10/16/20 (50/80/100%) and forecast alert at EUR 20 (100%). Saved conditions and recipient verified. Default payment method present; no card or email details recorded.
 - Budgets notify; they do not cap spending or automatically stop resources. Cost reporting can lag. Stopping the web app alone does not stop B1 plan charges; downgrade or remove the paid plan if necessary, considering service interruption and custom TLS limitations.
 - SQL changed to paid Basic on 25 November: USD 4.90/month portal estimate, 5 DTU, 2 GB maximum data size, 23.8 MB reported used. No inactivity auto-pause. Combined B1 and SQL estimate USD 18.055/month before taxes, domain and other usage. Free-offer settings are historical.
 - Review actual costs against the existing EUR 20 budget, monitor DTU and data-space usage, and renew the budget before expiry.
 
-## SQL connection timeout investigation (24 November 2026)
+## Historical SQL connection timeout investigation (24 November 2026)
 
 After an idle period, two production POST /api/auth/login attempts returned HTTP 500; the third succeeded with approximately 5.76 seconds waiting for server response. App Service logs at 18:24:51 UTC show Microsoft.Data.SqlClient.SqlException, error -2, Connection Timeout Expired during the SQL post-login phase (pre-login initialization 81 ms, handshake 744 ms, post-login 14,004 ms). This is a connection-open failure, not a query execution timeout. Program.cs already configures EnableRetryOnFailure; effective deployed retry behavior has not been verified. SQL serverless auto-resume is the leading hypothesis, not established root cause.
 
-Next: confirm database state around reproduction, inspect effective connection timeout and retry logs, then test Connect Timeout=60 in a controlled configuration change and compare cold/warm login behavior. This is a diagnostic, not a latency fix; assess reliable mitigation and error UX before public release. Do not change SQL tier, paid overage or add periodic database wake-up probes without assessing cost and quota impact. P1-12 is now a P0 release blocker (stable ID retained). No configuration change was made during this investigation.
+Historical proposed next steps (superseded by the Basic-tier mitigation below): confirm database state around reproduction, inspect effective connection timeout and retry logs, then test Connect Timeout=60 in a controlled configuration change and compare cold/warm login behavior. This is a diagnostic, not a latency fix; assess reliable mitigation and error UX before public release. Do not change SQL tier, paid overage or add periodic database wake-up probes without assessing cost and quota impact. P1-12 is now a P0 release blocker (stable ID retained). No configuration change was made during this investigation.
 
 ## SQL mitigation and error diagnostics (25 November 2026)
 
@@ -49,4 +49,4 @@ Next: confirm database state around reproduction, inspect effective connection t
 
 ## Open operational work
 
-Production SMTP, Data Protection persistence, firewall review, backup retention and restoration verification, cold-start handling, health checks and monitoring, migration and rollback strategy, and full QA remain tracked in [todo.md](todo.md). Earlier deployment history is in [CHANGELOG.md](CHANGELOG.md).
+Production SMTP, Data Protection persistence, firewall review, backup retention and restoration verification, post-idle SQL verification, health checks and monitoring, migration and rollback strategy, and full QA remain tracked in [todo.md](todo.md). Earlier deployment history is in [CHANGELOG.md](CHANGELOG.md).

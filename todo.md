@@ -1,6 +1,6 @@
 # GymAssistant TODO — 1.X
 
-Updated: 25 November 2026. Scope: 1.X only; no commitment to later major features or minor release dates. P0 blocks public release; P1 improves readiness and reliability; P2/P3 are flexible and not release prerequisites. Tests specific to a feature are part of its completion. Conditional/evaluation tasks do not imply a commitment to implement. Stable task IDs should be retained when closing or moving tasks.
+Updated: 1 December 2026 (documentation reconciliation; implementation status based on the 25 November repository state). Scope: 1.X only; no commitment to later major features or minor release dates. This file is the authoritative task-status register; see [ROADMAP.md](ROADMAP.md) for release gates. P0 blocks public release; P1 improves readiness and reliability; P2/P3 are flexible and not release prerequisites. Tests specific to a feature are part of its completion. Conditional/evaluation tasks do not imply a commitment to implement. Stable task IDs should be retained when closing or moving tasks.
 
 | Priority | Open tasks |
 | --- | ---: |
@@ -44,9 +44,9 @@ P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-01 → P0-08 → P0-
 - [ ] **P1-03** [Auth] Extend integration tests for refresh, logout, expired/revoked tokens and outstanding password-reset cases.
 - [ ] **P1-04** [Auth] Review access-token storage in localStorage and XSS/CSRF tradeoffs.
 - [ ] **P1-05** [Auth] Verify and improve logout behavior when the backend is unreachable.
-- [ ] **P1-06** [Auth] Verify session revocation after password change/reset, including remaining JWT lifetime.
+- [ ] **P1-06** [Auth] Password reset already revokes all non-revoked refresh tokens and has local integration coverage. Remaining: verify production behavior and remaining JWT lifetime; implement/verify revocation for authenticated password change (P1-02).
 - [ ] **P1-07** [Security] Enforce one active workout per user against concurrent requests (consider a filtered unique SQL Server index).
-- [ ] **P1-08** [Security] Review input validation: weights, reps, text lengths and collection limits.
+- [ ] **P1-08** [Security] Review input validation: negative weights/reps already rejected in session POST/PATCH; verify boundaries, text lengths and collection limits.
 - [ ] **P1-09** [Security] Verify deletion and cascade behavior across related entities.
 - [ ] **P1-10** [Security] Verify production logs do not expose credentials, tokens or sensitive data.
 - [x] **P1-11** [Azure] Upgrade F1 to B1 (one Linux instance, Poland Central), enable Always On, bind custom API domain with managed TLS (24 November).
@@ -86,7 +86,7 @@ P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-01 → P0-08 → P0-
 - [ ] **P2-15** [Exercises] Filter exercises by muscle groups.
 - [ ] **P2-16** [Exercises] Design and implement tracking types for weight/reps, bodyweight, additional load, assistance, duration and distance; adapt data model, validation, DTOs, dynamic set UI, history, previous-value copying and existing catalog migration; preserve historical semantics.
 - [ ] **P2-17** [Templates] Unify create/edit flows using shared exercise picker.
-- [ ] **P2-18** [Templates] Reorder exercises in templates.
+- [ ] **P2-18** [Templates] Provide user-facing exercise reordering in templates; backend order normalization already exists.
 - [ ] **P2-19** [Templates] Delete templates without losing workout history.
 - [ ] **P2-20** [Templates] Duplicate templates.
 - [ ] **P2-21** [Workout] Show completion indicator derived from filled sets; avoid color-only indication.
@@ -159,4 +159,4 @@ P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-01 → P0-08 → P0-
 - GitHub Actions CI and automated frontend/backend deployment (backend CD confirmed by owner on 24 November).
 - Registration/login, JWT and refresh rotation, local password-reset implementation, workout lifecycle and exercise history; production verification remains open above.
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for current infrastructure and cost controls, [CHANGELOG.md](CHANGELOG.md) for historical development notes and [Authentication.md](Authentication.md), [Api.md](Api.md) for implementation details.
+See [ROADMAP.md](ROADMAP.md) for release gates and [DEPLOYMENT.md](DEPLOYMENT.md) for current infrastructure and cost controls, [CHANGELOG.md](CHANGELOG.md) for historical development notes and [Authentication.md](Authentication.md), [Api.md](Api.md) for implementation details.
