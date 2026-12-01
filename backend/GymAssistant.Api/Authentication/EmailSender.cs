@@ -6,11 +6,11 @@ using MimeKit;
 public class EmailSender : IEmailSender
 {
     private readonly SmtpOptions _options;
-
     public EmailSender(IOptions<SmtpOptions> options)
     {
         _options = options.Value;
     }
+
 
     public async Task SendPasswordResetEmailAsync(
         string email,
@@ -31,12 +31,41 @@ public class EmailSender : IEmailSender
         {
             Text = $"Aby zresetować hasło, otwórz link: {resetLink}"
         };
+        await SendEmailAsync(msg, cancellationToken);
+        
+    }
+
+    private async Task SendEmailAsync(MimeMessage msg, CancellationToken cancellationToken = default)
+    {
+        bool hasUsername = !string.IsNullOrWhiteSpace(_options.Username);
+        bool hasPassword = !string.IsNullOrWhiteSpace(_options.Password);
+        if (hasUsername != hasPassword)
+        {
+            throw new InvalidOperationException(
+                "SMTP username and password must be configured together.");
+        }
+
+
+        if (hasUsername && !_options.UseSsl)
+        {
+            throw new InvalidOperationException(
+                "SMTP authentication requires a secure connection.");
+        }
         using var client = new SmtpClient();
         await client.ConnectAsync(
             _options.Host,
             _options.Port,
-            SecureSocketOptions.None,
+            _options.UseSsl ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.None,
             cancellationToken);
+
+                
+        if (hasUsername)
+        {
+            await client.AuthenticateAsync(
+                _options.Username!,
+                _options.Password!,
+                cancellationToken);
+        }
 
         await client.SendAsync(msg,cancellationToken);
         await client.DisconnectAsync(true,cancellationToken);
