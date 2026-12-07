@@ -8,7 +8,7 @@ type ConfirmationStatus = "loading" | "success" | "error";
 export default function ConfirmEmailPage()
 {
     const [searchParams] = useSearchParams();
-    const [ConfirmationStatus, setConfirmationStatus] = useState<ConfirmationStatus>("loading");
+    const [confirmationStatus, setConfirmationStatus] = useState<ConfirmationStatus>("loading");
     const userId = searchParams.get("userId");
     const token = searchParams.get("token");
     const apiUrl = getApiUrl();
@@ -47,9 +47,9 @@ export default function ConfirmEmailPage()
         <div className="auth-page">
             <div className="stack">
                 <h1 className="page-title">Potwierdzenie adresu e-mail</h1>
-                {ConfirmationStatus === "loading" && <p>Trwa potwierdzanie adresu e-mail...</p>}
-                {ConfirmationStatus === "error" && <p>{errorMsg}</p>}
-                {ConfirmationStatus === "success" && (
+                {confirmationStatus === "loading" && <p>Trwa potwierdzanie adresu e-mail...</p>}
+                {confirmationStatus === "error" && <p>{errorMsg}</p>}
+                {confirmationStatus === "success" && (
 
                 <p>Twój adres e-mail został pomyślnie potwierdzony. Możesz teraz zalogować się do swojego konta.</p>
                 
