@@ -5,7 +5,8 @@ build/
 .env.local
 *.log
 
-
+/backend/publish/
+/backend/migration.sql
 # .NET
 bin/
 obj/

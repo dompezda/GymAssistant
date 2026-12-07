@@ -4,4 +4,9 @@ public interface IEmailSender
         string email,
         string resetLink,
         CancellationToken cancellationToken = default);
+
+    Task SendEmailConfirmationEmailAsync(
+        string email,
+        string confirmationLink,
+        CancellationToken cancellationToken = default);
 }

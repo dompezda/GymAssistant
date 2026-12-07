@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { getApiUrl } from "../../config/apiConfig";
-import useAuth from "../../auth/useAuth";
 import { Link, useNavigate } from "react-router-dom";
 
 export default function RegisterPage() {
@@ -10,10 +9,10 @@ export default function RegisterPage() {
     const [error, setError] = useState("");
     const apiUrl = getApiUrl();
     const navigate = useNavigate();
+  
     const [isSubmitting,setIsSubmitting] = useState<boolean>(false);
     const [disableRegister, setDisableRegister] = useState<boolean>(false);
     const isSubmittingRef = useRef<boolean>(false);
-    const { login } = useAuth();
     async function handleRegister(
         event: React.FormEvent<HTMLFormElement>
     ): Promise<void> {
@@ -47,12 +46,18 @@ export default function RegisterPage() {
 
             if(response.ok) {
                 try {
-                    await login(email, password);
-                    navigate("/main-menu");
+                    setDisableRegister(true);
+                    navigate("/login", {
+                        state: {
+                            info: "Konto zostało utworzone. Sprawdź swoją skrzynkę pocztową, aby potwierdzić adres e-mail."
+                        },
+                        replace: true,
+                    });
+                    
                 } catch {
                     setDisableRegister(true);
                     setError(
-                        "Konto zostało utworzone, ale automatyczne logowanie nie powiodło się. Zaloguj się ręcznie."
+                        "Konto zostało utworzone, ale pzekierowanie nie powiodło się. Zaloguj się ręcznie."
                     );
                 }
             } else {

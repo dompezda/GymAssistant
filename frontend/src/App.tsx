@@ -30,6 +30,7 @@ import { ProtectedRoute } from "./auth/protectedRoute";
 import RegisterPage from "./components/pages/registerPage";
 import ForgotPasswordPage from "./components/pages/forgotPasswordPage";
 import NewPasswordPage from "./components/pages/newPasswordPage";
+import ConfirmEmailPage from "./components/pages/confirmEmailPage";
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -41,7 +42,7 @@ const router = createBrowserRouter(
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<NewPasswordPage/>} />
-
+      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
       {/* Chronione */}
       <Route element={<ProtectedRoute />}>
         <Route path="/main-menu" element={<MainMenu />} />

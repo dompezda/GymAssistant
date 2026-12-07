@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
     AuthContext,
     type AuthContextValue,
+    type AuthError,
     type AuthStatus,
     type AuthUser,
 } from "./authContext";
@@ -65,6 +66,16 @@ useEffect(() => {
         }),
         credentials: "include"
     });        
+    if(response.status === 403 && (await response.json()).code === "EmailNotConfirmed")
+    {
+        const authError: AuthError = 
+        {
+            code: "EmailNotConfirmed",
+            message: "Adres e-mail nie został potwierdzony. Sprawdź swoją skrzynkę pocztową lub wyślij nowy link."
+        };
+        throw authError;
+    }
+
     if (response.status === 401) {
         throw new Error("Nieprawidłowy email lub hasło");
     }

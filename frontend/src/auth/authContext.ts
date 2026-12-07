@@ -11,6 +11,11 @@ export type AuthUser = {
     email: string;
 };
 
+export type AuthError = {
+    code: string;
+    message: string;
+};
+
 export type AuthContextValue = {
     status: AuthStatus;
     user: AuthUser | null;

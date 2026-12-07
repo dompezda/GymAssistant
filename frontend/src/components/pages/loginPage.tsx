@@ -1,6 +1,10 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import useAuth from "../../auth/useAuth";
+import {
+    type AuthError,
+} from "../../auth/authContext";
+import { getApiUrl } from "../../config/apiConfig";
 
 export default function LoginPage() {
 
@@ -10,26 +14,76 @@ export default function LoginPage() {
     const { login } = useAuth();
     const [isLogging,setIsLogging] = useState<boolean>(false);
     const isLoggingRef = useRef<boolean>(false);
-
     const navigate = useNavigate();
+    const location = useLocation();
+    const state = location.state as { info?: string } | null;
+  
+    const [canResendActivation , setCanResendActivation] = useState<boolean>(false);
+    const apiUrl = getApiUrl();
+    const [info, setInfo] = useState(state?.info ?? "");
+    const isResendingActivationRef = useRef<boolean>(false);
+    const [isResendingActivation, setIsResendingActivation] = useState<boolean>(false);
 
+    async function getNewActivationLink(email: string): Promise<void> {
+        if(!email) return;
+        if (isResendingActivationRef.current || isLoggingRef.current) return;
+        setInfo("");
+        setIsResendingActivation(true);
+        isResendingActivationRef.current = true;
+        setError("");
+        try
+        {
+            const res =await fetch (`${apiUrl}/api/auth/resend-confirmation-email`, {
+                method: "POST",
+                headers: {
+                "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ email: email }),
+            });    
+            if(!res.ok)
+            {
+                setError("Nie udało się wysłać linku aktywacyjnego. Spróbuj ponownie później.");
+                return;
+            }
+            setInfo("Jeśli konto wymaga aktywacji, link został wysłany.");
+        }
+        catch
+        {
+            setError("Nie udało się wysłać linku aktywacyjnego. Spróbuj ponownie później.");
+        }
+        finally
+        {
+            setIsResendingActivation(false);
+            isResendingActivationRef.current = false;
+        }
+        return;
+    }
 
     async function handleLogin(): Promise<void> {
-    if (isLoggingRef.current) return;
-
+    if (isLoggingRef.current || isResendingActivationRef.current) return;
+    setCanResendActivation(false);
     isLoggingRef.current = true;
     setIsLogging(true);
     setError("");
+    setInfo("");
         try {
-
-            await login(email, password)
+            await login(email, password);
             navigate("/main-menu");
         } catch (err) {
             if (err instanceof TypeError) {
                 setError("Nie udało się połączyć z serwerem. Spróbuj ponownie.");
                 return;
             }
-            setError((err as Error).message);
+            if(err instanceof Object && "code" in err && "message" in err) {
+                const authError = err as AuthError;
+
+                setError(authError.message);
+                setCanResendActivation(authError.code === "EmailNotConfirmed");
+            }
+            else
+            {
+                setError((err as Error).message);
+            }
         }
         finally
         {
@@ -52,10 +106,19 @@ export default function LoginPage() {
                 <input
                     type="email"
                     autoComplete="email"
+                    disabled={isLogging || isResendingActivation}
                     required
                     placeholder="Email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => 
+                    {
+                        setError("");
+                        setInfo("");
+                        setEmail(e.target.value);
+                        setCanResendActivation(false);
+                    }
+                }
+                            
                 />
                 <input
                     type="password"
@@ -65,10 +128,21 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                 />
+                {info && <p>{info}</p>}
                 {error && <p>{error}</p>}
-                <button className="btn btn-primary" disabled={isLogging}>
+                <button className="btn btn-primary" disabled={isLogging || isResendingActivation} type="submit">
                     {isLogging ? "Logowanie..." : "Zaloguj się"}
                 </button>
+                {canResendActivation && (
+                    <button
+                        disabled={isResendingActivation}
+                        className="btn btn-secondary"
+                        type="button"
+                        onClick={() => getNewActivationLink(email)}
+                        >
+                        {isResendingActivation ? "Wysyłanie..." : "Wyślij ponownie link aktywacyjny"}
+                    </button>
+                )}
                 <div className="auth-switch">
                     Nie masz konta? <Link to="/register">Zarejestruj się</Link>
                 </div>

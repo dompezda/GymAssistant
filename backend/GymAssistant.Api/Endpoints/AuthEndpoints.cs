@@ -5,6 +5,7 @@ using GymAssistant.Api.Data;
 using GymAssistant.Api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Options;
 
 namespace GymAssistant.Api.Endpoints;
@@ -38,6 +39,12 @@ public static class AuthEndpoints
             if(!passwordValid)
             {
                 return Results.Unauthorized();
+            }
+            if(!user.EmailConfirmed)
+            {
+                return Results.Json(
+                    new { code = "EmailNotConfirmed" },
+                    statusCode: StatusCodes.Status403Forbidden);
             }
             var refreshToken = refreshTokenService.GenerateRefreshToken();
             var now = DateTime.UtcNow;
@@ -118,6 +125,12 @@ public static class AuthEndpoints
             if (user is null)
             {
                 return Results.Unauthorized();
+            }
+            if(user.EmailConfirmed == false)
+            {
+                return Results.Json(
+                    new { code = "EmailNotConfirmed" },
+                    statusCode: StatusCodes.Status403Forbidden);
             }
             storedToken.RevokedAtUtc = now;
             var newRefreshToken = refreshTokenService.GenerateRefreshToken();
@@ -208,17 +221,21 @@ public static class AuthEndpoints
 
         group.MapPost("/register", async (
             RegisterRequest request,
+            IEmailSender emailSender,
+            IConfiguration configuration,
             UserManager<ApplicationUser> userManager) =>
         {
             if(request is null || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             {
                 return Results.BadRequest(new[] { "Email i hasło są wymagane." });
             }
-            var result = await userManager.CreateAsync(new ApplicationUser
+            var newUser = new ApplicationUser
             {
                 UserName = request.Email,
                 Email = request.Email
-            }, request.Password);
+            };
+            var result = await userManager.CreateAsync(newUser, request.Password);
+            
 
             if (!result.Succeeded)
             {
@@ -228,8 +245,64 @@ public static class AuthEndpoints
 
                 return Results.BadRequest(errors);
             }
+            var activationToken = await userManager.GenerateEmailConfirmationTokenAsync(newUser);
+            var url = configuration["Frontend:Origin"];
+            var activationLink = 
+                    $"{url}/confirm-email?userId={Uri.EscapeDataString(newUser.Id.ToString())}&token={Uri.EscapeDataString(activationToken)}";
+            await emailSender.SendEmailConfirmationEmailAsync(newUser.Email!,activationLink);
+            return Results.Ok("Wysłano powiadomienie email z linkiem aktywacyjnym.");
+        });
 
-            return Results.Ok();
+        group.MapPost("/resend-confirmation-email", async (
+            ResendConfirmationEmailRequest request,
+            IEmailSender emailSender,
+            IConfiguration configuration,
+            UserManager<ApplicationUser> userManager) =>
+        {
+            if(string.IsNullOrWhiteSpace(request.Email))
+                return Results.BadRequest("Podanie adresu Email jest wymagane");
+            
+            var user = await userManager.FindByEmailAsync(request.Email);
+            if(user !=null && !user.EmailConfirmed)
+            {
+                var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+                var url = configuration["Frontend:Origin"];
+                var activationLink = 
+                    $"{url}/confirm-email?userId={Uri.EscapeDataString(user.Id.ToString())}&token={Uri.EscapeDataString(token)}";
+                await emailSender.SendEmailConfirmationEmailAsync(user.Email!,activationLink);
+            }
+            return Results.Ok("Wysłano powiadomienie email z linkiem aktywacyjnym, jeśli konto istnieje i nie zostało jeszcze aktywowane.");        
+        });
+
+        group.MapPost("/confirm-email", async (
+            ConfirmEmailRequest request,
+            UserManager<ApplicationUser> userManager,
+            AppDbContext db) =>
+        {
+            if(string.IsNullOrWhiteSpace(request.UserId) || string.IsNullOrWhiteSpace(request.Token))
+                return Results.BadRequest("UserId i token są wymagane.");
+            var user = await userManager.FindByIdAsync(request.UserId);
+            if(user is null)
+                return Results.BadRequest("Nieprawidłowy lub wygasły link aktywacyjny.");
+            if(user.EmailConfirmed)
+                return Results.Ok("Adres e-mail został już potwierdzony.");
+            
+            var res = await userManager.ConfirmEmailAsync(user,request.Token);
+            if(!res.Succeeded && res.Errors.Any(e=>e.Code == "ConcurrencyFailure"))
+            {
+                await db.Entry(user).ReloadAsync();
+                if (db.Entry(user).State != EntityState.Detached && user.EmailConfirmed)
+                {
+                    return Results.Ok("Adres e-mail został już potwierdzony.");
+                }
+            }
+            if(!res.Succeeded)
+            {
+                return Results.BadRequest("Nie udało się potwierdzić adresu e-mail. Link może być nieprawidłowy lub wygasły.");
+            }
+
+
+            return Results.Ok("Adres e-mail został potwierdzony.");
         });
 
         group.MapGet("/me",async (
@@ -256,6 +329,14 @@ public static class AuthEndpoints
 
 }
 
+public record ResendConfirmationEmailRequest(
+    string Email
+);
+
+public record ConfirmEmailRequest(
+    string UserId,
+    string Token
+);
 
 public record ForgotPasswordRequest
 (

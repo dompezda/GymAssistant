@@ -34,6 +34,29 @@ public class EmailSender : IEmailSender
         await SendEmailAsync(msg, cancellationToken);
         
     }
+    
+    public async Task SendEmailConfirmationEmailAsync(
+        string email,
+        string confirmationLink,
+        CancellationToken cancellationToken = default)
+    {
+        var msg = new MimeMessage();
+
+        msg.From.Add(new MailboxAddress(
+            _options.FromName,
+            _options.FromEmail));
+
+        msg.To.Add(MailboxAddress.Parse(email));
+
+        msg.Subject = "Potwierdzenie adresu e-mail - GymAssistant";
+
+        msg.Body = new TextPart("plain")
+        {
+            Text = $"Aby potwierdzić adres e-mail, otwórz link: {confirmationLink}"
+        };
+        await SendEmailAsync(msg, cancellationToken);
+    }
+
 
     private async Task SendEmailAsync(MimeMessage msg, CancellationToken cancellationToken = default)
     {
