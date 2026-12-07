@@ -1,33 +1,33 @@
 # GymAssistant TODO — 1.X
 
-Updated: 1 December 2026 (documentation reconciliation; implementation status based on the 25 November repository state). Scope: 1.X only; no commitment to later major features or minor release dates. This file is the authoritative task-status register; see [ROADMAP.md](ROADMAP.md) for release gates. P0 blocks public release; P1 improves readiness and reliability; P2/P3 are flexible and not release prerequisites. Tests specific to a feature are part of its completion. Conditional/evaluation tasks do not imply a commitment to implement. Stable task IDs should be retained when closing or moving tasks.
+Updated: 7 December 2026 (implementation reconciled through `b29f55c`; CI and both deployment workflows succeeded). Scope: 1.X only; no commitment to later major features or minor release dates. This file is the authoritative task-status register; see [ROADMAP.md](ROADMAP.md) for release gates. P0 blocks public release; P1 improves readiness and reliability; P2/P3 are flexible and not release prerequisites. Tests specific to a feature are part of its completion. Conditional/evaluation tasks do not imply a commitment to implement. Stable task IDs should be retained when closing or moving tasks.
 
 | Priority | Open tasks |
 | --- | ---: |
-| P0 | 16 |
+| P0 | 15 |
 | P1 | 26 |
 | P2 | 51 |
 | P3 | 28 |
-| Total | 121 |
+| Total | 120 |
 
-Completed: 2 of 123 tracked tasks (P0-12, P1-11). The table counts open tasks only.
+Completed: 3 of 123 tracked tasks (P0-01, P0-12, P1-11). The table counts open tasks only.
 
 ## Near-term order
 
-P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-01 → P0-08 → P0-03 → P0-05 → P0-04 → P0-06 → P0-07; then remaining P0 and closed beta (P1-28). Resolve dependencies and critical findings before exposing real user data.
+P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-08 → P0-03 → P0-05 → P0-04 → P0-06 → P0-07; then remaining P0 and closed beta (P1-28). Resolve dependencies and critical findings before exposing real user data.
 
 ## P0 — Critical / release blockers
 
-- [ ] **P0-01** [Auth] Configure production SMTP (preferred provider: OVHcloud); verify Azure connectivity, TLS and secret storage.
+- [x] **P0-01** [Auth] Production SMTP configured on 1 December (OVHcloud; owner reported successful real password reset after deployment). Authenticated TLS transport implemented in `9ef4e5f`; credentials supplied through production configuration according to owner report. This closes SMTP setup, not failure handling, broader secret audit or confirmation-email production smoke tests (P0-04/07/10).
 - [ ] **P0-02** [Auth] Production cross-site cookie failure fixed using https://api.gymassistant.pl; same-site request and refresh 200 confirmed, repeated recovery after removing access token and logout/reload passed on 24 November. Remaining: test natural JWT expiry and explicitly verify refresh-cookie rotation (compare locally without exposing token values).
-- [ ] **P0-03** [Auth] Verify password reset end to end with real email delivery; distinguish invalid tokens and password-policy errors.
-- [ ] **P0-04** [Auth] Implement email confirmation: 24-hour token, resend, block login and refresh before confirmation, remove automatic login on registration, add creation timestamp and integration tests.
-- [ ] **P0-05** [Auth] Remove the two existing test accounts before enabling confirmation; verify dependent data and revoke sessions.
+- [ ] **P0-03** [Auth] Partial: owner reported successful production password reset with real email delivery on 1 December. Existing integration tests cover successful reset and invalid/reused tokens. Remaining: verify user-facing invalid/expired-token and password-policy error behavior; repeat production smoke checks after auth changes.
+- [ ] **P0-04** [Auth] Partial (7 December, `1148557`, `7b3ace5`, `b29f55c`): confirmation and resend endpoints, SMTP message, public confirmation page, registration-to-login notice, login/refresh gating, `EmailNotConfirmed` contract and concurrent confirmation handling implemented. Owner verified activation and two concurrent requests returning 200 locally. CI #32: 124/124 existing integration tests; frontend and backend deployment workflows succeeded. Remaining: explicitly configure/verify 24-hour confirmation-token lifetime, add account creation timestamp, feature-specific integration tests (valid/invalid/expired/repeated/concurrent confirmation, resend, login/refresh denial), handle non-string error bodies in ConfirmEmailPage and verify production confirmation end to end. SMTP failure and abuse protection tracked in P0-06/07; existing-account/session transition in P0-05.
+- [ ] **P0-05** [Auth] Confirmation gating has now been deployed; existing unconfirmed accounts cannot obtain new tokens via login/refresh. Inventory existing accounts, confirm which test accounts may safely be removed, verify dependent data and revoke affected sessions; account for already-issued JWT lifetime. Do not delete user data without verifying ownership and intended disposition.
 - [ ] **P0-06** [Auth] Rate-limit authentication endpoints, including registration, login, password recovery and confirmation resend.
-- [ ] **P0-07** [Auth] Prevent account enumeration, including inconsistent responses or timing on SMTP failure.
+- [ ] **P0-07** [Auth] Partial: resend returns the same normal response for missing, confirmed and unconfirmed accounts; login reveals confirmation status only after password verification. Remaining: handle SMTP failure after successful account creation and during resend/password recovery, avoid externally distinguishable responses/timing where feasible, review registration/confirmation disclosure and add tests.
 - [ ] **P0-08** [Auth] Persist Data Protection keys and verify Identity tokens survive API restarts and deployments.
 - [ ] **P0-09** [Security] Review resource ownership and isolation; verify PATCH rejects a set ID belonging to another exercise or user.
-- [ ] **P0-10** [Security] Review secrets, published artifacts (exclude appsettings.Development.json), CORS, HTTPS and production configuration.
+- [ ] **P0-10** [Security] Partial: `/backend/publish/` and `/backend/migration.sql` added to .gitignore on 7 December; neither was included in the feature commit. Remaining: review secrets, actual deployed artifacts (exclude appsettings.Development.json), CORS, HTTPS and production configuration.
 - [ ] **P0-11** [Azure] Review SQL firewall rules and remove temporary access if still present.
 - [x] **P0-12** [Azure] Configure cost budgets and alerts (24 November): subscription-wide EUR 20 monthly budget; actual 50/80/100%, forecast 100%, email recipient confirmed; SQL overage disabled and default payment method present. Alerts are not a spending cap.
 - [ ] **P0-13** [Azure] Verify database backup availability and retention.
@@ -59,7 +59,7 @@ P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-01 → P0-08 → P0-
 - [ ] **P1-19** [UI/UX] Verify main screens on physical Android/iOS devices, including keyboard, scrolling and active workout interactions.
 - [ ] **P1-20** [API] Standardize API error responses (e.g. ProblemDetails). Partial: global unhandled exception response and trace logging implemented in `927a1a7`; integration test passed locally (owner report). Remaining: remove temporary Development-only test endpoint, verify deployment and align expected error responses across endpoints.
 - [ ] **P1-21** [Frontend] Distinguish network, validation and server errors; handle timeouts, safe manual retries and reconnection.
-- [ ] **P1-22** [Frontend] Prevent duplicate submissions across forms, including template editing.
+- [ ] **P1-22** [Frontend] Partial: login and confirmation resend now use mutual ref guards and disabled controls; registration has a submission guard. Confirmation endpoint handles concurrent activation. Remaining: verify other forms, including template editing.
 - [ ] **P1-23** [Tests] Extend backend integration tests for remaining ownership, validation and concurrency cases.
 - [ ] **P1-24** [Tests] Isolate/reset test data between integration tests.
 - [ ] **P1-25** [Tests] Test selected SQL Server-specific behavior using a real SQL Server instance (e.g. Testcontainers).
@@ -157,6 +157,6 @@ P1-12 (promoted to P0; stable ID retained) → P0-02 → P0-01 → P0-08 → P0-
 - Backend (.NET 10) on Azure B1 with Always On, Azure SQL, Managed Identity, 100 seeded system exercises.
 - React frontend, custom domain https://gymassistant.pl/, HTTPS and redirects (reported working 23 November).
 - GitHub Actions CI and automated frontend/backend deployment (backend CD confirmed by owner on 24 November).
-- Registration/login, JWT and refresh rotation, local password-reset implementation, workout lifecycle and exercise history; production verification remains open above.
+- Registration/login, JWT and refresh rotation, password reset, workout lifecycle and exercise history. Email confirmation and resend implemented 7 December; all 124 existing integration tests passed and both deployment workflows succeeded. Feature-specific acceptance and production verification remain open above.
 
 See [ROADMAP.md](ROADMAP.md) for release gates and [DEPLOYMENT.md](DEPLOYMENT.md) for current infrastructure and cost controls, [CHANGELOG.md](CHANGELOG.md) for historical development notes and [Authentication.md](Authentication.md), [Api.md](Api.md) for implementation details.
