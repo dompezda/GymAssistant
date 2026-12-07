@@ -1,6 +1,6 @@
 # GymAssistant — 1.X roadmap
 
-Updated: 1 December 2026. This is a release-direction document, not a second backlog. [todo.md](todo.md) is authoritative for task IDs, priorities and completion counts. No fixed dates or commitments beyond 1.X.
+Updated: 7 December 2026. This is a release-direction document, not a second backlog. [todo.md](todo.md) is authoritative for task IDs, priorities and completion counts. No fixed dates or commitments beyond 1.X.
 
 ## Current baseline — deployed, not publicly released
 
@@ -17,6 +17,20 @@ Run closed beta (P1-28) with 3–5 testers after critical safety and privacy req
 ## Subsequent 1.X improvements
 
 Prioritize account management, operational reliability, workout UX, exercise catalog and tracking types, history, accessibility and automated testing according to TODO. Preserve dependencies such as P2-12 before P2-22/P2-23. Assign specific minor versions only when scope is agreed; earlier v1.1 ideas are not a separate commitment.
+
+## Future feature — Workout Scheduler
+
+**Target:** GA 1.X (specific minor version TBD). **Trainer extension:** GA 2.X (direction, not a release commitment).
+
+- Training calendar with workout templates assigned to specific dates.
+- Recurring schedules, e.g. Push/Pull/Legs on Mondays, Wednesdays and Fridays throughout a month.
+- On a scheduled day, the user can start the planned workout, select a different template or start an empty workout.
+- Link the planned workout to the actual workout session to support future schedule adherence analysis.
+- GA 2.X: allow personal trainers to manage their clients' training calendars, schedule workouts in advance and monitor plan completion.
+
+**Value:** time savings, better workout organization and a foundation for the future trainer ecosystem.
+
+This is a future feature, not a public-release blocker or an active backlog task.
 
 ## Documentation maintenance
 
