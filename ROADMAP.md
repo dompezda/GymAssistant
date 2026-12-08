@@ -1,14 +1,14 @@
 # GymAssistant — 1.X roadmap
 
-Updated: 7 December 2026. This is a release-direction document, not a second backlog. [todo.md](todo.md) is authoritative for task IDs, priorities and completion counts. No fixed dates or commitments beyond 1.X.
+Updated: 8 December 2026. This is a release-direction document, not a second backlog. [todo.md](todo.md) is authoritative for task IDs, priorities and completion counts. No fixed dates or commitments beyond 1.X.
 
 ## Current baseline — deployed, not publicly released
 
-.NET 10 API, React frontend, Azure hosting, CI/CD, 100 seeded exercises, registration/login/refresh/logout, locally tested password reset, workout templates, active workout lifecycle and history are implemented. Global unexpected-error handling is committed. Production SMTP was configured and real password reset succeeded on 1 December (owner report). Email confirmation, resend, login/refresh gating and concurrent activation handling were implemented on 7 December. CI #32 passed all 124 existing integration tests; backend and frontend deployment workflows succeeded for `b29f55c`. Feature-specific tests, token lifetime, existing-account transition, failure/abuse protection and production activation verification remain open. Deployment and production verification are distinct from implementation.
+.NET 10 API, React frontend, Azure hosting, CI/CD, 100 seeded exercises, registration/login/refresh/logout, locally tested password reset, workout templates, active workout lifecycle and history are implemented. Global unexpected-error handling is committed. Production SMTP was configured and real password reset succeeded on 1 December (owner report). Email confirmation, resend, login/refresh gating and concurrent activation handling were implemented on 7 December. CI #32 passed all 124 existing integration tests; backend and frontend deployment workflows succeeded for `b29f55c`. On 8 December CI passed 128/128 integration tests and both deployments succeeded for `9452720`. Production activation/reset after container replacement passed; verify at next natural deployment. First full owner workout completed (77 minutes, six exercises, 17 sets), with UX issues and a suspected input discrepancy to investigate. Feature-specific tests, token lifetime, existing-account transition, failure/abuse protection and remaining acceptance checks remain open. Deployment and production verification are distinct from implementation.
 
 ## Gate 1 — public-release blockers
 
-Complete all open P0 tasks in the backlog, including promoted P1-12. Follow the near-term order in TODO: post-idle SQL verification, session recovery verification, Data Protection, remaining password reset and email confirmation acceptance checks, abuse protection, security/ownership review, operational checks, privacy and smoke testing. Do not treat the initial successful Basic-tier login as closure of the SQL issue.
+Complete all open P0 tasks in the backlog, including promoted P1-12. Follow the near-term order in TODO: post-idle SQL verification, session recovery verification, Data Protection, remaining password reset and email confirmation acceptance checks, abuse protection, security/ownership review, operational checks, privacy and smoke testing. Do not treat the initial successful Basic-tier login as closure of the SQL issue; 8 December measurements show significant variation in password verification during startup, not a proven cause of all post-idle latency. Investigate the set-value discrepancy before release and escalate if application-induced.
 
 ## Gate 2 — closed beta and public release
 
@@ -16,7 +16,7 @@ Run closed beta (P1-28) with 3–5 testers after critical safety and privacy req
 
 ## Subsequent 1.X improvements
 
-Prioritize account management, operational reliability, workout UX, exercise catalog and tracking types, history, accessibility and automated testing according to TODO. Preserve dependencies such as P2-12 before P2-22/P2-23. Assign specific minor versions only when scope is agreed; earlier v1.1 ideas are not a separate commitment.
+Prioritize account management, operational reliability, workout UX, exercise catalog and tracking types, history, accessibility and automated testing according to TODO. Preserve dependencies such as P2-12 before P2-22/P2-23. Use the [8 December workout report](PRODUCTION-WORKOUT-2026-12-08.md) to prioritize training UX; avoid expanding the release gate to every enhancement. Assign specific minor versions only when scope is agreed; earlier v1.1 ideas are not a separate commitment.
 
 ## Future feature — Workout Scheduler
 

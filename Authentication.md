@@ -13,7 +13,7 @@ Implemented authentication currently includes:
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` and protected `GET /api/auth/me`,
 - `ICurrentUser` for backend user resolution,
 - frontend `/register` and `/login` flows, `AuthProvider`, `useAuth()`, protected routes and centralized bearer-token handling,
-- automatic login after successful frontend registration,
+- email confirmation required before login/refresh, with a registration-to-login notice and confirmation/resend flows,
 - persisted refresh-token records linked to `ApplicationUser`,
 - cryptographically random refresh-token generation and SHA-256 hashing through `IRefreshTokenService`,
 - an `HttpOnly` refresh-token cookie created during login and replaced during token rotation,
@@ -29,7 +29,7 @@ Implemented authentication currently includes:
 - system/private exercise ownership enforced by both API rules and a database check constraint,
 - backend integration-test infrastructure based on `WebApplicationFactory` and SQLite in-memory, including unauthenticated exercise access and two-user private-exercise visibility coverage.
 
-Password reset is implemented, manually verified locally (9 November 2026), and partially covered by integration tests (10 November 2026). Email confirmation is not implemented and is required before public release (P0-04). External providers and roles are outside the current 1.X commitment.
+Password reset and email confirmation are implemented; production happy paths were verified by the owner on 1 and 7–8 December respectively. Remaining lifetime, failure, abuse and feature-specific acceptance checks are in P0-03/04/05/06/07/08. External providers and roles are outside the current 1.X commitment.
 
 ## Registration flow
 
@@ -64,7 +64,7 @@ POST /api/auth/register
     -> reject missing email/password
     -> create ApplicationUser with UserName = Email
     -> UserManager.CreateAsync validates email, uniqueness and password policy
-    -> success: return 200 OK
+    -> success: generate confirmation token, send activation email, return 200 OK
     -> failure: return Identity validation descriptions
 ```
 
@@ -72,7 +72,7 @@ Because the same value is stored as both `UserName` and `Email`, a duplicate acc
 
 The frontend `/register` page validates that all fields are present and that password/confirmation match before sending the request. Identity validation errors returned by the backend are displayed to the user.
 
-After a successful registration, the frontend calls the existing `login(email, password)` function from `AuthProvider` and navigates to `/main-menu`. The registration endpoint itself does not create JWT or refresh tokens; token creation remains centralized in the normal login flow.
+After successful registration, the frontend directs the user to login with a registration/activation notice rather than automatically signing in. The registration endpoint itself does not create JWT or refresh tokens; token creation remains centralized in the normal login flow.
 
 The login and registration pages provide navigation links between `/login` and `/register`.
 
@@ -87,15 +87,27 @@ Both password-reset endpoints are public and implemented in `AuthEndpoints`.
 - `AddDefaultTokenProviders()` enables Identity password-reset tokens. The token is not a JWT access token.
 - The full happy-path flow was verified manually on 9 November 2026: request email, read Mailpit message, follow link and submit new password. Auth integration tests were added on 10 November 2026 using a `FakeEmailSender`; they cover registration, login, forgot-password responses and email generation, password reset success, reused/invalid tokens and revocation of active refresh tokens. Additional expired-token and refresh/logout edge-case tests remain to be added.
 
-**Not yet production-ready:** SMTP TLS/authentication and a real delivery provider, handling and logging delivery failures without leaking account existence, rate limiting/abuse protection, consistent non-enumerating error handling, avoiding reset-token exposure to logs/referrers, and additional integration tests. Frontend password-reset forms now guard duplicate submissions. `EmailSender` currently explicitly uses `SecureSocketOptions.None`; the `UseSsl` option is defined but not used.
+**Remaining production hardening:** SMTP TLS/authentication and real delivery were configured on 1 December (owner verified). Handle delivery failures without leaking account existence, rate-limit abuse, standardize error handling, avoid reset-token exposure in logs/referrers, and add remaining tests. Frontend password-reset forms guard duplicate submissions.
 
 Successful password reset revokes all non-revoked refresh tokens belonging to the user. Existing access JWTs remain valid until expiry; the current implementation does not immediately invalidate them.
+
+## Email confirmation (implemented 7 December 2026)
+
+- `POST /api/auth/confirm-email` accepts user ID and token; Identity verifies the token for an unconfirmed user. Already confirmed accounts return OK, including the handled concurrent-confirmation case.
+- `POST /api/auth/resend-confirmation-email` sends a new token only for an existing unconfirmed account and returns the same normal response for other emails.
+- Login checks credentials before requiring confirmation; refresh also checks confirmation. Unconfirmed accounts receive HTTP 403 with code `EmailNotConfirmed` in these cases. Registration does not issue access/refresh tokens.
+- Public confirmation route and production delivery/activation were verified by the owner. Explicit 24-hour lifetime configuration, account creation timestamp, negative/expired-token coverage, frontend error-body handling and existing-session transition remain open.
+
+## Data Protection
+
+Identity confirmation and reset tokens use default Identity token providers and Data Protection, not the application's JWT signing key or the SQL refresh-token hash. Azure's default key directory was verified at `/home/ASP.NET/DataProtection-Keys`; no custom production provider was added. Four integration cases verify token validity with preserved/deleted temporary key files across two hosts. On 8 December both previously generated links worked after a complete App Service container replacement. Redeploy check remains pending (P0-08); see [DEPLOYMENT.md](DEPLOYMENT.md) for timeline and residual key-protection risk.
 
 ## Login flow
 
 ```txt
 POST /api/auth/login
     -> UserManager validates email/password
+    -> reject unconfirmed email with 403 EmailNotConfirmed
     -> AccessTokenService creates JWT
     -> RefreshTokenService creates a random refresh token
     -> SHA-256 hash is stored in RefreshTokens
@@ -153,6 +165,7 @@ refresh-token cookie
     -> find RefreshToken by TokenHash
     -> reject missing / revoked / expired token
     -> resolve ApplicationUser
+    -> reject unconfirmed email with 403 EmailNotConfirmed
     -> revoke used refresh token
     -> create and persist replacement refresh-token hash
     -> replace HttpOnly cookie with the new raw refresh token
@@ -294,7 +307,7 @@ The current `IClassFixture<GymAssistantWebApplicationFactory>` setup keeps the S
 
 ## Remaining authentication hardening
 
-- configure production SMTP, verify password reset, implement email confirmation, rate limiting, enumeration protection and Data Protection persistence (P0-01, P0-03, P0-04, P0-06–08),
+- complete password-reset and confirmation acceptance tests, existing-account transition, rate limiting, enumeration/failure protection and Data Protection redeploy verification (P0-03–08),
 - extend existing auth endpoint integration tests with refresh/logout, expired-token and additional password-policy/missing-field scenarios, plus additional two-user ownership boundaries,
 - add an explicit integration-test data reset/isolation strategy as the suite grows,
 - remove temporary auth/debug behavior,

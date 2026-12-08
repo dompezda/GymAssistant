@@ -1,6 +1,6 @@
 # GymAssistant — deployment
 
-Updated: 25 November 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
+Updated: 8 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
 
 ## Production topology
 
@@ -47,6 +47,30 @@ Historical proposed next steps (superseded by the Basic-tier mitigation below): 
 - Owner switched SQL from Serverless Free Offer to Basic. First successful login measured 776 ms. Post-idle and next-morning verification remain pending; P1-12 remains open. No connection-string timeout change was made; existing EnableRetryOnFailure was retained.
 - Commit `927a1a7` adds AddProblemDetails, UseExceptionHandler before CORS, and AddSimpleConsole with IncludeScopes. Local HTTP 500 returned sanitized ProblemDetails with traceId; browser could read it across origins and console showed trace scopes and exception stack. Integration test with ThrowingAccessTokenService passed locally as reported by owner. Production CI/CD and historical trace lookup are not yet verified. Remove the temporary Development-only /api/test-error endpoint still present in the reviewed commit.
 
+## Data Protection verification (8 December 2026)
+
+- No explicit production key-store override was added. SSH confirmed `$HOME=/home` and an existing key XML under `/home/ASP.NET/DataProtection-Keys` dated 21 November. Do not copy key contents, change permissions blindly, or delete the key ring. The default XML is not separately encrypted by Data Protection; restrict access to the application/storage and consider stronger wrapping/key-store protection as a separate security decision. The observed broad filesystem mode does not by itself establish public exposure; actual access controls have not been independently audited.
+- `DataProtectionTests` uses two independent test hosts sharing a test database and an explicitly configured temporary key directory/application name. Confirmation and reset pass with preserved keys and fail with deleted keys. Tests verify resulting confirmation/password state; all four cases pass. CI run 48107881375 passed 128/128 total integration tests on `9452720`; both deployment workflows succeeded.
+- First evening attempt was inconclusive: requests ran before the new process reported Application started. Repeated test: restart began 20:27:18 UTC, Application started 20:29:27, warm-up succeeded 20:29:28, site started 20:29:29, old container terminated 20:29:55. Pre-restart password reset persisted at 20:31:12 and email confirmation persisted at 20:31:22; owner confirmed both links worked. New login completed at 20:31:31. No extra production code or services needed.
+- Remaining P0-08: at the next natural backend deployment, generate fresh links for separate test accounts before the deployment, wait for the new host and old-container shutdown, use both links and record outcomes. A restart is not evidence that pre-deployment tokens survived a redeploy. Do not force a deployment solely for this check.
+
+## Login timing investigation (8 December 2026)
+
+Owner measured morning login at 23.06 s and subsequent attempt at 477.74 ms (browser). SQL CPU/DTU and failed-connection metrics were low in the inspected window; these do not rule out connection-open delays. No definitive morning root cause was established. Commit `75cfb51` adds per-step Stopwatch diagnostics and a finally-block total/current-step log in the login handler; no credential/token values are logged by these diagnostics. Handler timing excludes time outside the handler.
+
+| Operation (ms) | Afternoon | During container replacement | After replacement |
+| --- | ---: | ---: | ---: |
+| FindByEmailAsync | 401 | 150 | 11 |
+| CheckPasswordAsync | 341 | 6296 | 333 |
+| RefreshTokenGeneration | 151 | 359 | 182 |
+| SaveChangesAsync | 320 | 98 | 90 |
+| CreateAccessToken | 92 | 62 | 31 |
+| Total handler | 1345 | 7081 | 685 |
+
+During replacement, password verification represented 88.9% of the handler; SQL commands were 18/19 ms in that login. Later commands were 9/10 ms. Startup overlap/resource contention is plausible but not proven; do not reduce password-hash cost. The documented App Service tier is B1 with Always On; actual current tier was not independently rechecked. Restart logs show approximately 40 s certificate update and 70 s warm-up in the second restart. An old-container shutdown after new-site readiness is expected in the observed sequence. Earlier browser logout took 22.19 s and two distinct logout requests appeared close together; investigate frontend initiation separately. First reload after idle returned a refresh taking 4.70 s.
+
+Next: keep diagnostics, avoid unnecessary deployment, measure first login after overnight inactivity and a warm comparison, correlate browser/handler/SQL/App Service metrics, and investigate duplicate logout. P1-12 stays open. Do not infer the original SQL timeout is resolved or the morning latency has the same cause.
+
 ## Open operational work
 
-Production SMTP, Data Protection persistence, firewall review, backup retention and restoration verification, post-idle SQL verification, health checks and monitoring, migration and rollback strategy, and full QA remain tracked in [todo.md](todo.md). Earlier deployment history is in [CHANGELOG.md](CHANGELOG.md).
+Production SMTP failure handling (SMTP setup completed 1 December), remaining Data Protection deployment check, firewall review, backup retention and restoration verification, post-idle SQL verification, health checks and monitoring, migration and rollback strategy, and full QA remain tracked in [todo.md](todo.md). Earlier deployment history is in [CHANGELOG.md](CHANGELOG.md).

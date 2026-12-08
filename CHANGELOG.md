@@ -1,5 +1,13 @@
 # GymAssistant — historical development notes
 
+## 8 December 2026
+
+- Added structured login timing diagnostics (`75cfb51`); measured 1345 ms afternoon, 7081 ms during container replacement (6296 ms password verification), and 685 ms afterward (333 ms password verification). Morning 23.06 s browser login remains unexplained; P1-12 stays open.
+- Added four DataProtectionTests cases (`9452720`) for email confirmation and password reset with retained/deleted keys across separate test hosts; CI run 48107881375 passed 128/128, and frontend/backend deployments succeeded.
+- Verified Azure's existing persistent key directory and both pre-restart links after complete old-container termination. First attempt was inconclusive because the old host could still handle requests. P0-08 awaits the next natural redeploy and residual risk acceptance; no production provider change.
+- First real production workout by owner: 77 minutes, six exercises, 17 sets. Core workout flow passed; intermittent muscle-group loading, accidental finish risk and a suspected set-input discrepancy recorded. See [report](PRODUCTION-WORKOUT-2026-12-08.md).
+- Added seven backlog IDs and extended existing acceptance criteria. No task closed prematurely: 3 of 130 tracked tasks complete, 127 open (15 P0, 29 P1, 53 P2, 30 P3).
+
 ## 25 November 2026
 
 - Reproduced production SQL connection timeout (-2, 12,010 ms post-login) and observed recurring pause/resume operations. Changed Azure SQL to Basic (5 DTU, 2 GB, USD 4.90/month estimated); first login succeeded in 776 ms. Post-idle verification remains pending (P1-12).
