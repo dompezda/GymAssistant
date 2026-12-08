@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using GymAssistant.Api.Authentication;
@@ -16,7 +17,6 @@ public static class AuthEndpoints
     public static void MapAuthEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auth");
-
         group.MapPost("/login", async (
             LoginRequest request,
             AppDbContext dbContext,
@@ -24,50 +24,128 @@ public static class AuthEndpoints
             UserManager<ApplicationUser> userManager,
             IRefreshTokenService refreshTokenService,
             IOptions<RefreshTokenOptions> refreshTokenOptions,
-            IAccessTokenService tokenService) => {
-            if(string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
-            {
-                return Results.BadRequest("Email i hasło są wymagane.");
-            }
-            var user = await userManager.FindByEmailAsync(request.Email);
-            if(user is null)
-            {
-                return Results.Unauthorized();
-            }
+            IAccessTokenService tokenService,
+            ILoggerFactory loggerFactory) =>
+        {
+            var log = loggerFactory.CreateLogger("AuthEndpoints");
+            var totalStopwatch = Stopwatch.StartNew();
+            var operationStopwatch = new Stopwatch();
+            var currentStep = "Validation";
 
-            var passwordValid = await userManager.CheckPasswordAsync(user, request.Password);
-            if(!passwordValid)
+            try
             {
-                return Results.Unauthorized();
+                if (string.IsNullOrWhiteSpace(request.Email) ||
+                    string.IsNullOrWhiteSpace(request.Password))
+                {
+                    return Results.BadRequest("Email i hasło są wymagane.");
+                }
+
+                currentStep = "FindByEmailAsync";
+                operationStopwatch.Restart();
+
+                var user = await userManager.FindByEmailAsync(request.Email);
+
+                operationStopwatch.Stop();
+                log.LogInformation(
+                    "FindByEmailAsync completed in {ElapsedMs} ms",
+                    operationStopwatch.ElapsedMilliseconds);
+
+                if (user is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                currentStep = "CheckPasswordAsync";
+                operationStopwatch.Restart();
+
+                var passwordValid = await userManager.CheckPasswordAsync(
+                    user, request.Password);
+
+                operationStopwatch.Stop();
+                log.LogInformation(
+                    "CheckPasswordAsync completed in {ElapsedMs} ms",
+                    operationStopwatch.ElapsedMilliseconds);
+
+                if (!passwordValid)
+                {
+                    return Results.Unauthorized();
+                }
+
+                currentStep = "EmailConfirmationCheck";
+
+                if (!user.EmailConfirmed)
+                {
+                    return Results.Json(
+                        new { code = "EmailNotConfirmed" },
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+
+                currentStep = "RefreshTokenGeneration";
+                operationStopwatch.Restart();
+
+                var refreshToken = refreshTokenService.GenerateRefreshToken();
+                var now = DateTime.UtcNow;
+                var expires = now.AddDays(refreshTokenOptions.Value.LifetimeDays);
+
+                dbContext.RefreshTokens.Add(new RefreshToken
+                {
+                    UserId = user.Id,
+                    TokenHash = refreshTokenService.HashRefreshToken(refreshToken),
+                    CreatedAtUtc = now,
+                    ExpiresAtUtc = expires
+                });
+
+                operationStopwatch.Stop();
+                log.LogInformation(
+                    "RefreshTokenGeneration completed in {ElapsedMs} ms",
+                    operationStopwatch.ElapsedMilliseconds);
+
+                currentStep = "SaveChangesAsync";
+                operationStopwatch.Restart();
+
+                await dbContext.SaveChangesAsync();
+
+                operationStopwatch.Stop();
+                log.LogInformation(
+                    "SaveChangesAsync completed in {ElapsedMs} ms",
+                    operationStopwatch.ElapsedMilliseconds);
+
+                currentStep = "CreateAccessToken";
+                operationStopwatch.Restart();
+
+                var accessToken = tokenService.CreateToken(user);
+
+                operationStopwatch.Stop();
+                log.LogInformation(
+                    "CreateAccessToken completed in {ElapsedMs} ms",
+                    operationStopwatch.ElapsedMilliseconds);
+
+                currentStep = "AppendCookie";
+
+                response.Cookies.Append("refreshToken", refreshToken, new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Expires = expires
+                });
+
+                currentStep = "Completed";
+
+                return Results.Ok(new LoginResponse(
+                    accessToken.AccessToken,
+                    accessToken.ExpiresAtUtc));
             }
-            if(!user.EmailConfirmed)
+            finally
             {
-                return Results.Json(
-                    new { code = "EmailNotConfirmed" },
-                    statusCode: StatusCodes.Status403Forbidden);
+                totalStopwatch.Stop();
+
+                log.LogInformation(
+                    "Login handler finished at step {Step} after {ElapsedMs} ms",
+                    currentStep,
+                    totalStopwatch.ElapsedMilliseconds);
             }
-            var refreshToken = refreshTokenService.GenerateRefreshToken();
-            var now = DateTime.UtcNow;
-            var expires = now.AddDays(refreshTokenOptions.Value.LifetimeDays);
-            dbContext.RefreshTokens.Add(new RefreshToken
-            {
-                UserId = user.Id,
-                TokenHash = refreshTokenService.HashRefreshToken(refreshToken),
-                CreatedAtUtc = now,
-                ExpiresAtUtc = expires           
-            });
-            await dbContext.SaveChangesAsync();
-            var accessToken = tokenService.CreateToken(user);
-            response.Cookies.Append("refreshToken", refreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Strict,
-                Expires = expires
-            });
-            return Results.Ok(new LoginResponse(accessToken.AccessToken, accessToken.ExpiresAtUtc));
         });
-
 
         group.MapPost("/logout", async (
             AppDbContext dbContext,
