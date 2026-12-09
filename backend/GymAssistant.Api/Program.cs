@@ -49,10 +49,12 @@ builder.Services
         options.Password.RequireUppercase = true;
         options.Password.RequireNonAlphanumeric = true;
         options.Password.RequiredLength = 8;
+        options.Tokens.EmailConfirmationTokenProvider = "EmailConfirmationTokenProvider";
     })
     .AddErrorDescriber<PolishIdentityErrorDescriber>()
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddTokenProvider<EmailConfirmationTokenProvider<ApplicationUser>>("EmailConfirmationTokenProvider");
 
 var jwtSection = builder.Configuration
     .GetRequiredSection(JwtOptions.SectionName);

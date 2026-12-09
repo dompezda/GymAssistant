@@ -5,6 +5,7 @@ using GymAssistant.Api.Data;
 using GymAssistant.Api.Endpoints;
 using GymAssistant.Api.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -685,5 +686,382 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
             var responseBody = await resetResponse.Content.ReadAsStringAsync();
             Assert.Contains("InvalidToken", responseBody);
         }
+    }
+
+    [Fact]
+    public async Task EmailConfirmation_ShouldRejectExpiredToken()
+    {
+         using(var secondFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.Configure<EmailConfirmationTokenProviderOptions>(options =>
+                {
+                    options.TokenLifespan = TimeSpan.FromSeconds(1);
+                });
+            });
+        }))
+        {
+            using var scope = secondFactory.Services.CreateScope();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await UserHelper.CreateUserAsync(userManager,confirmEmail:false);
+            var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+            using var client = secondFactory.CreateClient();
+            Assert.False(user.EmailConfirmed);
+            var request = new ConfirmEmailRequest(user.Id.ToString(),token);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            var res = await client.PostAsJsonAsync("/api/auth/confirm-email",request);
+            using var verificationScope = secondFactory.Services.CreateScope();
+            var verificationUserManager = verificationScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var verificationUser = await verificationUserManager.FindByIdAsync(user.Id.ToString());
+            Assert.NotNull(verificationUser);
+            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+            Assert.False(verificationUser.EmailConfirmed);
+            Assert.Contains("Nie udało się potwierdzić adresu e-mail.",await res.Content.ReadAsStringAsync());
+
+        }
+    }
+
+    [Fact]
+    public async Task EmailConfirmation_ShouldConfirmEmail_WhenTokenIsValid()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager,confirmEmail:false);
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        using var client = _factory.CreateClient();
+        Assert.False(user.EmailConfirmed);
+        var request = new ConfirmEmailRequest(user.Id.ToString(),token);
+        var res = await client.PostAsJsonAsync("/api/auth/confirm-email",request);
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationUserManager = verificationScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var verificationUser = await verificationUserManager.FindByIdAsync(user.Id.ToString());
+        Assert.NotNull(verificationUser);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.True(verificationUser.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task EmailConfirmation_ShouldRejectInvalidToken()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager,confirmEmail:false);
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        using var client = _factory.CreateClient();
+        Assert.False(user.EmailConfirmed);
+        var request = new ConfirmEmailRequest(user.Id.ToString(),token+"111");
+        var res = await client.PostAsJsonAsync("/api/auth/confirm-email",request);
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationUserManager = verificationScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var verificationUser = await verificationUserManager.FindByIdAsync(user.Id.ToString());
+        Assert.NotNull(verificationUser);
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.False(verificationUser.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task EmailConfirmation_ShouldReturnOk_WhenAlreadyConfirmed()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(
+            userManager, confirmEmail: false);
+
+        var token = await userManager
+            .GenerateEmailConfirmationTokenAsync(user);
+
+        using var client = _factory.CreateClient();
+        var request = new ConfirmEmailRequest(user.Id.ToString(), token);
+
+        var firstResponse = await client.PostAsJsonAsync(
+            "/api/auth/confirm-email", request);
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+
+        var secondResponse = await client.PostAsJsonAsync(
+            "/api/auth/confirm-email", request);
+
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+
+        Assert.Contains(
+            "Adres e-mail został już potwierdzony.",
+            await secondResponse.Content.ReadAsStringAsync());
+
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationUserManager = verificationScope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var updatedUser = await verificationUserManager
+            .FindByIdAsync(user.Id.ToString());
+
+        Assert.NotNull(updatedUser);
+        Assert.True(updatedUser.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task Login_ShouldRejectUnconfirmedUser()
+    {
+        const string password = "Password123!";
+
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(
+            userManager, password, confirmEmail: false);
+
+        using var client = _factory.CreateClient();
+
+        var request = new LoginRequest(user.Email!, password);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/auth/login", request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        Assert.Contains(
+            "EmailNotConfirmed",
+            await response.Content.ReadAsStringAsync());
+
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+
+        using var verificationScope = _factory.Services.CreateScope();
+        var db = verificationScope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        Assert.False(await db.RefreshTokens
+            .AnyAsync(x => x.UserId == user.Id));
+    }
+
+    [Fact]
+    public async Task Refresh_ShouldRejectUnconfirmedUser()
+    {
+        const string password = "Password123!";
+
+        using var scope = _factory.Services.CreateScope();
+
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(
+            userManager, password, confirmEmail: true);
+
+        using var client = _factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                HandleCookies = false
+            });
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest(user.Email!, password));
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        Assert.True(loginResponse.Headers.TryGetValues(
+            "Set-Cookie", out var cookies));
+
+        var cookie = Assert.Single(
+            cookies, x => x.StartsWith("refreshToken="));
+
+        user.EmailConfirmed = false;
+
+        var updateResult = await userManager.UpdateAsync(user);
+        Assert.True(updateResult.Succeeded);
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post, "/api/auth/refresh");
+
+        request.Headers.Add("Cookie", cookie.Split(';')[0]);
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        Assert.Contains(
+            "EmailNotConfirmed",
+            await response.Content.ReadAsStringAsync());
+
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+
+        using var verificationScope = _factory.Services.CreateScope();
+
+        var db = verificationScope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        var tokens = await db.RefreshTokens
+            .Where(x => x.UserId == user.Id)
+            .ToListAsync();
+
+        Assert.Single(tokens);
+    }
+
+    [Fact]
+    public async Task EmailConfirmationTokenExpiration_ShouldNotAffectPasswordResetToken()
+    {
+        using var secondFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.Configure<EmailConfirmationTokenProviderOptions>(
+                    options =>
+                    {
+                        options.TokenLifespan = TimeSpan.FromSeconds(1);
+                    });
+
+                services.Configure<DataProtectionTokenProviderOptions>(
+                    options =>
+                    {
+                        options.TokenLifespan = TimeSpan.FromMinutes(5);
+                    });
+            });
+        });
+
+        using var scope = secondFactory.Services.CreateScope();
+
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(
+            userManager, confirmEmail: false);
+
+        var confirmationToken = await userManager
+            .GenerateEmailConfirmationTokenAsync(user);
+
+        var passwordResetToken = await userManager
+            .GeneratePasswordResetTokenAsync(user);
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
+
+        var confirmationTokenValid = await userManager.VerifyUserTokenAsync(
+            user,
+            userManager.Options.Tokens.EmailConfirmationTokenProvider,
+            UserManager<ApplicationUser>.ConfirmEmailTokenPurpose,
+            confirmationToken);
+
+        var passwordResetTokenValid = await userManager.VerifyUserTokenAsync(
+            user,
+            userManager.Options.Tokens.PasswordResetTokenProvider,
+            UserManager<ApplicationUser>.ResetPasswordTokenPurpose,
+            passwordResetToken);
+
+        Assert.False(confirmationTokenValid);
+        Assert.True(passwordResetTokenValid);
+    }
+
+
+    [Fact]
+    public async Task EmailConfirmation_ShouldHandleConcurrentRequests()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager,confirmEmail:false);
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        var token2 = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        using var client = _factory.CreateClient();
+        Assert.False(user.EmailConfirmed);
+        var request = new ConfirmEmailRequest(user.Id.ToString(),token);
+        var request2 = new ConfirmEmailRequest(user.Id.ToString(),token);
+        var res = client.PostAsJsonAsync("/api/auth/confirm-email",request);
+        var res2 = client.PostAsJsonAsync("/api/auth/confirm-email",request2);
+        var col = await Task.WhenAll(res,res2);
+        
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationUserManager = verificationScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var verificationUser = await verificationUserManager.FindByIdAsync(user.Id.ToString());
+        Assert.NotNull(verificationUser);
+        Assert.All(col, response =>Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.True(verificationUser.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task ResendConfirmationEmail_ShouldSendEmail_WhenUserIsUnconfirmed()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager,confirmEmail:false);
+        var fakeEmailSender = (FakeEmailSender)scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        
+        var res = await _client.PostAsJsonAsync("/api/auth/resend-confirmation-email",new ResendConfirmationEmailRequest(user.Email!));
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+
+        var sentEmail = Assert.Single(
+            fakeEmailSender.SentEmails,
+            x => x.Email == user.Email);
+
+        Assert.Contains("/confirm-email?", sentEmail.Link);
+
+        var uri = new Uri(sentEmail.Link);
+        var query = QueryHelpers.ParseQuery(uri.Query);
+
+        var userId = query["userId"].ToString();
+        var token = query["token"].ToString();
+    
+        Assert.Equal(user.Id.ToString(), userId);
+        Assert.False(string.IsNullOrWhiteSpace(token));
+        Assert.False(user.EmailConfirmed);
+        var result = await userManager.ConfirmEmailAsync(user, token);
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task ResendConfirmationEmail_ShouldNotSendEmail_WhenUserIsConfirmed()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        Assert.True(user.EmailConfirmed);
+        var request = new ResendConfirmationEmailRequest(user.Email!);
+        var fakeEmailSender = (FakeEmailSender)scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var res = await _client.PostAsJsonAsync("/api/auth/resend-confirmation-email",request);
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+        Assert.DoesNotContain(fakeEmailSender.SentEmails,x=>x.Email==user.Email);
+    }
+
+    
+    [Fact]
+    public async Task ResendConfirmationEmail_ShouldNotSendEmail_WhenUserDoesNotExist()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var email = $"{Guid.NewGuid()}@example.com";
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.Null(await userManager.FindByEmailAsync(email));
+        var request = new ResendConfirmationEmailRequest(email);
+        var fakeEmailSender = (FakeEmailSender)scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var res = await _client.PostAsJsonAsync("/api/auth/resend-confirmation-email",request);
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+        Assert.DoesNotContain(fakeEmailSender.SentEmails,x=>x.Email==email);
+    }
+
+    [Fact]
+    public async Task ResendConfirmationEmail_ShouldReturnSameResponse_ForAllAccountStates()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var userConfirmed = await UserHelper.CreateUserAsync(userManager, confirmEmail:true);
+        var userNotConfirmed = await UserHelper.CreateUserAsync(userManager,confirmEmail:false);
+        var email = $"{Guid.NewGuid()}@example.com";
+
+        var reqConfirmed = new ResendConfirmationEmailRequest(userConfirmed.Email!);
+        var reqNotConfirmed = new ResendConfirmationEmailRequest(userNotConfirmed.Email!);
+        var reqNotExist = new ResendConfirmationEmailRequest(email); 
+        var resConfirmed = await _client.PostAsJsonAsync("/api/auth/resend-confirmation-email",reqConfirmed);
+        var resNotConfirmed = await _client.PostAsJsonAsync("/api/auth/resend-confirmation-email",reqNotConfirmed);
+        var resNotExist = await _client.PostAsJsonAsync("/api/auth/resend-confirmation-email",reqNotExist);
+        var col = new HttpResponseMessage[]
+        {
+            resConfirmed,resNotConfirmed,resNotExist
+        };
+        Assert.All(col,x => Assert.Equal(HttpStatusCode.OK,x.StatusCode));
+        var confirmedBody = await resConfirmed.Content.ReadAsStringAsync();
+        var notConfirmedBody = await resNotConfirmed.Content.ReadAsStringAsync();
+        var notExistBody = await resNotExist.Content.ReadAsStringAsync();
+
+        Assert.Equal(confirmedBody, notConfirmedBody);
+        Assert.Equal(confirmedBody, notExistBody);
+    
     }
 }
