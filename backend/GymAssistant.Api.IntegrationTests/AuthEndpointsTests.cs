@@ -647,4 +647,43 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
     Assert.False(
         await userManager.CheckPasswordAsync(updatedUser, "Password123!"));
 }
+
+    [Fact]
+    public async Task ResetPassword_ShouldRejectExpiredToken()
+    {
+        using(var secondFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.Configure<DataProtectionTokenProviderOptions>(options =>
+                {
+                    options.TokenLifespan = TimeSpan.FromSeconds(1);
+                });
+            });
+        }))
+        {
+            using var scope = secondFactory.Services.CreateScope();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            string oldPassword = "Password123!";
+            string newPassword = "NewPassword123!";
+            var user = await UserHelper.CreateUserAsync(userManager, oldPassword);
+            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+            
+            
+            using var client = secondFactory.CreateClient();
+            var resetRequest = new ResetPasswordRequest(user.Id.ToString(), token, newPassword);
+            // Simulate token expiration by waiting for a short duration
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            var resetResponse = await client.PostAsJsonAsync("/api/auth/reset-password", resetRequest);
+            Assert.Equal(HttpStatusCode.BadRequest, resetResponse.StatusCode);
+            using var scope2 = secondFactory.Services.CreateScope();
+            var userManager2 = scope2.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user2 = await userManager2.FindByIdAsync(user.Id.ToString());
+            Assert.NotNull(user2);
+            Assert.False(await userManager2.CheckPasswordAsync(user2, newPassword));
+            Assert.True(await userManager2.CheckPasswordAsync(user2, oldPassword));
+            var responseBody = await resetResponse.Content.ReadAsStringAsync();
+            Assert.Contains("InvalidToken", responseBody);
+        }
+    }
 }
