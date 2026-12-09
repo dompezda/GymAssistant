@@ -18,7 +18,7 @@ Unhandled exceptions in the HTTP pipeline are handled by ASP.NET Core exception 
 
 ## Authorization model
 
-`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` do not require a valid access JWT. Refresh and logout use the `refreshToken` HttpOnly cookie when available. `GET /api/auth/me` and the current domain API require a valid JWT bearer token.
+`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`, `POST /api/auth/confirm-email` and `POST /api/auth/resend-confirmation-email` do not require a valid access JWT. Refresh and logout use the `refreshToken` HttpOnly cookie when available. `GET /api/auth/me` and the current domain API require a valid JWT bearer token.
 
 Protected requests use:
 
@@ -53,6 +53,8 @@ The frontend uses `fetchApi` for protected domain requests so bearer-token attac
 | POST | `/api/auth/logout` | Refresh cookie optional | Revokes the active refresh token when present and deletes the refresh cookie |
 | POST | `/api/auth/forgot-password` | Public | Sends a password-reset link for a registered email (local Mailpit SMTP in Development) |
 | POST | `/api/auth/reset-password` | Public | Resets an Identity password using a user ID and reset token |
+| POST | `/api/auth/confirm-email` | Public | Confirms an email address with an Identity token; repeated confirmation is idempotent |
+| POST | `/api/auth/resend-confirmation-email` | Public | Sends a confirmation link only for an existing unconfirmed account |
 | GET | `/api/auth/me` | Required | Returns the currently authenticated user |
 | GET | `/api/exercises` | Required | Returns system exercises plus the current user's private exercises |
 | POST | `/api/exercises` | Required | Creates a private exercise owned by the current user |
@@ -118,7 +120,7 @@ When the same email already exists, Identity can produce both username and email
 - `200 OK` — the user was created successfully.
 - `400 Bad Request` — email/password is missing or Identity validation fails, for example because the email is invalid/already used or the password does not satisfy the configured policy.
 
-The frontend registration page also checks that password and confirmation match before sending the request. After `200 OK`, it calls the existing frontend `login(email, password)` flow and navigates to `/main-menu`. The registration endpoint itself does not issue JWT or refresh tokens.
+The frontend registration page also checks that password and confirmation match before sending the request. After `200 OK`, it navigates to login with an email-confirmation notice; registration sends an activation link. The registration endpoint itself does not issue JWT or refresh tokens.
 
 ---
 
@@ -191,6 +193,16 @@ Uses a token from the email link to set a new Identity password.
 `ResetPasswordAsync` performs token verification and Identity password-policy validation. After a successful reset, all non-revoked refresh tokens for that user are revoked and saved. Already-issued access JWTs remain valid until expiry. The password is sent in the HTTPS request body in production; it must never be included in the reset URL.
 
 ---
+
+## POST `/api/auth/confirm-email`
+
+Public request: `{ "userId": "...", "token": "..." }`. Returns 200 on successful or already completed confirmation; 400 on missing fields, unknown account or invalid/expired token for an unconfirmed account. Concurrent confirmations are handled idempotently. Dedicated email confirmation provider has a 24-hour lifetime since 9 December (`4d5f442`); old-provider links require resend.
+
+## POST `/api/auth/resend-confirmation-email`
+
+Public request: `{ "email": "..." }`. Returns the same normal 200 response for confirmed, unconfirmed and unknown accounts; sends a link only to an existing unconfirmed account. Missing email returns 400. SMTP failure/abuse hardening remains open.
+
+Login (after valid credentials) and refresh (after valid cookie/session) reject unconfirmed users with HTTP 403 and `{ "code": "EmailNotConfirmed" }`.
 
 ## POST `/api/auth/refresh`
 
@@ -743,7 +755,7 @@ Registration uses the centralized API base URL but intentionally calls the publi
 # Current limitations
 
 - Initial system exercise seeding is implemented; ongoing catalog maintenance is tracked in P2-11.
-- Password reset is implemented and locally tested; production SMTP and end-to-end verification remain open (P0-01, P0-03). Email confirmation is a release blocker (P0-04).
+- Password reset and production SMTP verified; P0-01/03 closed. Email confirmation implemented with dedicated provider and tests; remaining production acceptance and frontend handling are tracked in P0-04.
 - Auth integration tests cover registration, login and password recovery/reset, including refresh-token revocation. Refresh/logout edge cases and broader ownership and concurrency tests remain open (P1-03, P1-23, P0-09).
 - Access JWTs remain in localStorage; storage review and offline logout hardening remain open (P1-04, P1-05).
 - Global unexpected-error handling is implemented; expected error contracts remain heterogeneous (P1-20).
