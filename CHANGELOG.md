@@ -1,5 +1,12 @@
 # GymAssistant — historical development notes
 
+## 9 December 2026
+
+- Verified production natural JWT expiry (401 → refresh 200 → retry 200) and replacement cookie; closed P0-02. Refresh took 8.16 s; retry GET 2.36 s. First login reported immediate; P1-12 remains open for intermittent latency.
+- Production reset manual acceptance and expired-token integration test (`7fffdc5`); CI and both deployments succeeded. Closed P0-03; actionable error UX remains P1-20/21.
+- Added dedicated email confirmation provider with explicit 24-hour lifetime and independent options plus 12 auth tests (`4d5f442`). Owner reports 141/141 local tests (+13 today); CI and frontend deployment succeeded, backend deployment pending verification. Old confirmation links require resend. P0-04 remains open for account timestamp, frontend handling and production acceptance.
+- Recognized live early access with real user data; prioritize tracking model and historical-data migration design before wider promotion (P2-16, no priority/ID change). 5 of 130 tasks complete, 125 open (13 P0, 29 P1, 53 P2, 30 P3).
+
 ## 8 December 2026
 
 - Added structured login timing diagnostics (`75cfb51`); measured 1345 ms afternoon, 7081 ms during container replacement (6296 ms password verification), and 685 ms afterward (333 ms password verification). Morning 23.06 s browser login remains unexplained; P1-12 stays open.
