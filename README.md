@@ -4,7 +4,7 @@
 
 GymAssistant helps users organize exercises, prepare workout templates, track sets during a training session, and review completed workouts. It is a personal portfolio project and is actively being developed.
 
-> **Project status (25 November 2026):** v1.X release preparation. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions. The backend runs on Azure App Service Linux B1 with Always On; Azure SQL contains 100 seeded system exercises. Production session recovery and logout/reload were manually verified after fixing the cross-site cookie issue. SQL was moved from Serverless Free Offer to Basic after recurring pause/resume events and connection timeouts; first login took 776 ms. Post-idle verification remains a release blocker. Global exception handling and trace logging are committed; deployment verification is pending. Natural JWT expiry, explicit refresh rotation verification, production SMTP, full smoke tests and security hardening remain open.
+> **Project status (9 December 2026):** live early access, with real workouts already recorded. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Production SMTP, email confirmation, password reset and JWT session recovery are implemented; natural expiry and replacement refresh cookie verified. Owner reports 141/141 local integration tests after the latest auth changes; CI succeeded, backend deployment pending verification. Broader promotion awaits critical safety, reliability and privacy checks in [todo.md](todo.md).
 
 ## Screenshots
 
@@ -24,7 +24,7 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 - **Workout templates:** create reusable training plans and adjust the included exercises and planned sets.
 - **Workout sessions:** start from a template or build a session from scratch; record sets, weights and repetitions; resume an unfinished workout or discard it before starting another; add or remove exercises while the session is active.
 - **Training history:** review completed workouts and exercise history (dates, sets, repetitions and weights); expand a workout from an exercise's history to see its exercise list and set counts. Details are fetched on demand and cached for the current page visit. Active and discarded sessions are excluded.
-- **User accounts:** register, log in, reset a forgotten password using an email link (currently tested via local Mailpit), and access only your own templates, sessions, and private exercises. System exercises are shared and read-only.
+- **User accounts:** register, log in, confirm an email address before signing in, reset a forgotten password using an email link, and access only your own templates, sessions, and private exercises. System exercises are shared and read-only.
 
 ## Tech stack
 
@@ -94,7 +94,7 @@ docker run -d --name mailpit -p 127.0.0.1:8025:8025 -p 127.0.0.1:1025:1025 axlle
 
 The API's `appsettings.Development.json` configures `Smtp:Host=localhost`, `Smtp:Port=1025` and a local-only sender address. Browse `http://localhost:8025` to see reset messages. Use an email that belongs to an Identity user in the local database; Mailpit captures that message even if no real mailbox exists.
 
-The reset URL points to the frontend origin configured by `Frontend:Origin`. Production delivery is **not yet configured**: a real SMTP provider, secure transport, credentials via secrets/environment and abuse protection are required before public release. Do not commit real SMTP passwords or tokens.
+The reset URL points to the frontend origin configured by `Frontend:Origin`. Production SMTP delivery is configured and manually verified; abuse protection and failure handling remain open. Do not commit real SMTP passwords or tokens.
 
 ### Integration tests
 
@@ -102,16 +102,16 @@ The reset URL points to the frontend origin configured by `Frontend:Origin`. Pro
 dotnet test backend/GymAssistant.sln
 ```
 
-## Azure deployment status (25 November 2026)
+## Azure deployment status (9 December 2026)
 
 - **Frontend:** [www.gymassistant.pl](https://www.gymassistant.pl/), Azure Static Web Apps.
 - **Backend:** `gymassistant-api`, Linux / .NET 10, Basic B1, one instance, Always On, Poland Central; [api.gymassistant.pl](https://api.gymassistant.pl/) with Azure-managed TLS (SNI).
 - **Database:** Azure SQL Basic (5 DTU, 2 GB), Managed Identity, 100 seeded system exercises. Portal estimate USD 4.90/month.
 - **CI/CD:** automated frontend and backend deployments via GitHub Actions. Production frontend build uses `VITE_API_URL=https://api.gymassistant.pl`.
 - **Cost control:** monthly EUR 20 subscription budget with actual and forecast email alerts; not a hard spending cap.
-- **Verification:** unauthenticated exercise GET on custom API domain returned 401; repeated session recovery and logout/reload succeeded. Natural JWT expiry and explicit refresh-cookie rotation checks remain pending.
-- **Known production issue:** SQL connection timeouts mitigated by switching to Basic; first login succeeded, but post-idle confirmation remains pending (P1-12, promoted to P0). See [DEPLOYMENT.md](DEPLOYMENT.md).
-- **Next steps:** see [todo.md](todo.md) for open P0–P3 tasks, including production SMTP, Data Protection, firewall and full smoke tests.
+- **Verification:** unauthenticated exercise GET on custom API domain returned 401; repeated session recovery and logout/reload succeeded. Natural JWT expiry and replacement refresh cookie verified on 9 December.
+- **Known production issue:** SQL connection timeouts mitigated by switching to Basic; first login succeeded, but intermittent login/refresh latency remains under investigation (P1-12, promoted to P0). See [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Next steps:** see [todo.md](todo.md) for open P0–P3 tasks, including Data Protection redeploy verification, firewall and full smoke tests.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for infrastructure, DNS, deployment and cost details.
 
