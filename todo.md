@@ -4,17 +4,17 @@ Updated: 9 December 2026 (implementation reconciled through `4d5f442`; owner rep
 
 | Priority | Open tasks |
 | --- | ---: |
-| P0 | 13 |
+| P0 | 14 |
 | P1 | 29 |
 | P2 | 53 |
 | P3 | 30 |
-| Total | 125 |
+| Total | 126 |
 
-Completed: 5 of 130 tracked tasks (P0-01, P0-02, P0-03, P0-12, P1-11). The table counts open tasks only.
+Completed: 5 of 131 tracked tasks (P0-01, P0-02, P0-03, P0-12, P1-11). The table counts open tasks only.
 
 ## Near-term order
 
-Monitor P1-12 (promoted to P0; stable ID retained) and investigate slow refresh; next P0-05 → P0-04 → P0-06 → P0-07; finish P0-08 with provider-compatible redeploy verification. Investigate P1-31 early; promote to P0 if application-induced data corruption/loss is confirmed. Resolve P1-29/30 as appropriate before beta; then remaining P0 and closed beta (P1-28). The live application already has real early-access users (owner and family member, owner report); resolve critical findings before expanding access or promotion. Prioritize P2-16 model design and migration safety before expanding the user base; implementation scope remains to be agreed.
+Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; stable ID retained) and investigate slow refresh; next P0-05 → P0-04 → P0-06 → P0-07; finish P0-08 with provider-compatible redeploy verification. Investigate P1-31 early; promote to P0 if application-induced data corruption/loss is confirmed. Resolve P1-29/30 as appropriate before beta; then remaining P0 and closed beta (P1-28). The live application already has real early-access users (owner and family member, owner report); resolve critical findings before expanding access or promotion. Prioritize P2-16 model design and migration safety before expanding the user base; implementation scope remains to be agreed.
 
 ## P0 — Critical / release blockers
 
@@ -34,6 +34,7 @@ Monitor P1-12 (promoted to P0; stable ID retained) and investigate slow refresh;
 - [ ] **P0-14** [QA] Complete production smoke tests: register/login/logout, exercise/template creation, start/resume/discard/finish/history; test lost connectivity, partial writes, API failure and blocking UI defects. Partial: first owner workout on production, 8 December (77 min, six exercises, 17 sets); core flow passed, muscle-group loading and set-value discrepancy remain under investigation. See [production workout report](PRODUCTION-WORKOUT-2026-12-08.md).
 - [ ] **P0-15** [Privacy] Prepare privacy policy and terms, make them available at registration, assess GDPR obligations, lawful bases, processors, health-data implications and retention.
 - [ ] **P0-16** [Privacy/Product] Provide administrator contact, basic bug-report channel and a manual process for data-rights requests.
+- [ ] **P0-17** [Workout/Frontend] Early-access user reported NaN when entering fractional weight (9 December; not yet reproduced). Reproduce on mobile and desktop with decimal comma and dot (e.g. 12,5 / 12.5), inspect input parsing, intermediate empty/partial input states, outgoing payload and persisted values. Accept valid fractional weights, reject invalid/non-finite values without displaying NaN or losing recorded data, verify save/reload/history round-trip, and add regression coverage. Coordinate with P1-08 and P1-31; root cause not yet established.
 
 - [ ] **P1-12** [Azure; promoted to P0 on 24 November] Resolve production SQL connection timeouts after idle periods. On 25 November reproduced error -2 (12,010 ms post-login); Activity Log confirmed recurring pause/resume. Switched to Azure SQL Basic (5 DTU, 2 GB, USD 4.90/month); first login succeeded in 776 ms. Existing EnableRetryOnFailure retained; no timeout change. 8 December: login took 23.06 s after morning idle; next attempt 477.74 ms (browser). Per-step diagnostic logs added in `75cfb51`. During a restart, CheckPasswordAsync consumed 6296 of 7081 ms; after full container replacement it took 333 of 685 ms. SQL command timings were low in those samples; startup resource contention is a hypothesis, not proof of the morning latency cause or evidence of a new SQL timeout. 9 December: owner reported immediate first login (no measured duration); natural expiry refresh took 8.16 s and retried workout GET 2.36 s. Cause not established; password hashing cannot directly explain refresh latency. Remaining: monitor/reproduce cold/warm login and refresh with browser timing, trace and per-step logs; monitor SQL and App Service metrics, investigate duplicate logout requests and distinguish connection-open, middleware and handler timing. Retain secure hashing settings. See DEPLOYMENT.md.
 
