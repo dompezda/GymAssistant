@@ -1,6 +1,6 @@
 # GymAssistant — deployment
 
-Updated: 8 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
+Updated: 9 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
 
 ## Production topology
 
@@ -54,6 +54,10 @@ Historical proposed next steps (superseded by the Basic-tier mitigation below): 
 - First evening attempt was inconclusive: requests ran before the new process reported Application started. Repeated test: restart began 20:27:18 UTC, Application started 20:29:27, warm-up succeeded 20:29:28, site started 20:29:29, old container terminated 20:29:55. Pre-restart password reset persisted at 20:31:12 and email confirmation persisted at 20:31:22; owner confirmed both links worked. New login completed at 20:31:31. No extra production code or services needed.
 - Remaining P0-08: at the next natural backend deployment, generate fresh links for separate test accounts before the deployment, wait for the new host and old-container shutdown, use both links and record outcomes. A restart is not evidence that pre-deployment tokens survived a redeploy. Do not force a deployment solely for this check.
 
+## Token provider compatibility (9 December 2026)
+
+`4d5f442` introduces a dedicated email-confirmation provider with 24-hour lifetime and a new Data Protection name. Old confirmation links are incompatible by design; resend is required. Password-reset provider remains unchanged. For P0-08 verify reset links across deployment and confirmation links across a subsequent deployment using the same new provider; old confirmation-link failure is not evidence of key loss. CI and frontend deployment succeeded; backend deployment pending verification at documentation update.
+
 ## Login timing investigation (8 December 2026)
 
 Owner measured morning login at 23.06 s and subsequent attempt at 477.74 ms (browser). SQL CPU/DTU and failed-connection metrics were low in the inspected window; these do not rule out connection-open delays. No definitive morning root cause was established. Commit `75cfb51` adds per-step Stopwatch diagnostics and a finally-block total/current-step log in the login handler; no credential/token values are logged by these diagnostics. Handler timing excludes time outside the handler.
@@ -69,7 +73,7 @@ Owner measured morning login at 23.06 s and subsequent attempt at 477.74 ms (bro
 
 During replacement, password verification represented 88.9% of the handler; SQL commands were 18/19 ms in that login. Later commands were 9/10 ms. Startup overlap/resource contention is plausible but not proven; do not reduce password-hash cost. The documented App Service tier is B1 with Always On; actual current tier was not independently rechecked. Restart logs show approximately 40 s certificate update and 70 s warm-up in the second restart. An old-container shutdown after new-site readiness is expected in the observed sequence. Earlier browser logout took 22.19 s and two distinct logout requests appeared close together; investigate frontend initiation separately. First reload after idle returned a refresh taking 4.70 s.
 
-Next: keep diagnostics, avoid unnecessary deployment, measure first login after overnight inactivity and a warm comparison, correlate browser/handler/SQL/App Service metrics, and investigate duplicate logout. P1-12 stays open. Do not infer the original SQL timeout is resolved or the morning latency has the same cause.
+9 December: owner reported immediate first login (no measured time); during natural JWT expiry, workout GET 401 took 807 ms, refresh 200 took 8.16 s, and retry GET 200 took 2.36 s. Replacement cookie differed from original. P0-02 functionality verified; latency cause remains unknown. Next: keep diagnostics, correlate login/refresh browser timing, handler/SQL/App Service metrics, and investigate duplicate logout. P1-12 stays open. Do not infer the original SQL timeout is resolved or the morning latency has the same cause.
 
 ## Open operational work
 
