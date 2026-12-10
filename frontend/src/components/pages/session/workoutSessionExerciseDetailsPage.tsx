@@ -1,3 +1,4 @@
+import WorkoutSessionSetRow from "./workoutSessionSetRow";
 
     type WorkoutSession = {
     id: string;
@@ -105,7 +106,6 @@
       }
     })
   }
-
   
   function updateSetValue(
   setId: string,
@@ -152,62 +152,21 @@ return (
           <span>Powtórzenia</span>
           <span />
         </div>
-
         {exercise.sets.map((set) => (
-          <div className="set-row" key={set.id}>
-            <div className="set-field set-number">
-              {set.setNumber}
-            </div>
-
-            <div className="set-field">
-              <input
-                aria-label={`Ciężar serii ${set.setNumber}`}
-                value={set.weight ?? ""}
-                placeholder="kg"
-                inputMode="decimal"
-                disabled={isSaving}
-                onChange={(e) => {
-                  const value =
-                    e.target.value === ""
-                      ? null
-                      : Number(e.target.value);
-
-                  updateSetValue(set.id, "weight", value);
-                }}
-              />
-            </div>
-
-            <div className="set-field">
-              <input
-                aria-label={`Powtórzenia serii ${set.setNumber}`}
-                value={set.reps ?? ""}
-                placeholder="reps"
-                inputMode="numeric"
-                disabled={isSaving}
-                onChange={(e) => {
-                  const value =
-                    e.target.value === ""
-                      ? null
-                      : Number(e.target.value);
-
-                  updateSetValue(set.id, "reps", value);
-                }}
-              />
-            </div>
-
-            <button
-              type="button"
-              className="btn-delete-set"
-              aria-label={`Usuń serię ${set.setNumber}`}
-              disabled={exercise.sets.length <= 1 || isSaving}
-              onClick={() => deleteSet(set.id)}
-            >
-              🗑️
-            </button>
-          </div>
-        ))}
+          <WorkoutSessionSetRow
+              key={set.id}
+              id={set.id}
+              reps={set.reps}
+              setNumber={set.setNumber}
+              weight={set.weight}
+              onRepsChanged={(value) => updateSetValue(set.id, "reps", value)}
+              onWeightChanged={(value) => updateSetValue(set.id, "weight", value)}
+              isSaving={isSaving}
+              canDelete={exercise.sets.length > 1 && !isSaving}
+              onDelete={deleteSet}
+          />
+      ))}
       </div>
-
       <button
         type="button"
         className="btn btn-primary add-set-button"
