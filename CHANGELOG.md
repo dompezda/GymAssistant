@@ -1,5 +1,13 @@
 # GymAssistant — historical development notes
 
+## 10 December 2026
+
+- Triaged static review findings (`c0de2e0`); 133 tracked tasks, 128 open (15 P0, 29 P1, 54 P2, 30 P3).
+- Fixed decimal weight entry (`4f7e359`): extracted WorkoutSessionSetRow, string drafts, blur-time decimal normalization and numeric validation. Owner reports local behavior works.
+- Protected template editing from failed initial GET (`282ed4c`): explicit loading/error/success states, retry, stale-response cleanup and loaded-ID submit/render guards. Owner reports local behavior appears correct.
+- CI and both Azure deployments succeeded for both code commits. Production smoke tests and complete regression acceptance remain pending; P0-17/18 stay open.
+- Investigated multiple historical active sessions in local SQL database. October dates precede the 3 November sequential guard (`fe58897`); no current finish regression established. Concurrency, duplicate reconciliation and filtered unique index remain P1-07.
+
 ## 9 December 2026
 
 - Verified production natural JWT expiry (401 → refresh 200 → retry 200) and replacement cookie; closed P0-02. Refresh took 8.16 s; retry GET 2.36 s. First login reported immediate; P1-12 remains open for intermittent latency.
