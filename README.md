@@ -4,7 +4,7 @@
 
 GymAssistant helps users organize exercises, prepare workout templates, track sets during a training session, and review completed workouts. It is a personal portfolio project and is actively being developed.
 
-> **Project status (9 December 2026):** live early access, with real workouts already recorded. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Production SMTP, email confirmation, password reset and JWT session recovery are implemented; natural expiry and replacement refresh cookie verified. Owner reports 141/141 local integration tests after the latest auth changes; CI succeeded, backend deployment pending verification. Broader promotion awaits critical safety, reliability and privacy checks in [todo.md](todo.md).
+> **Project status (10 December 2026):** live early access, with real workouts already recorded. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Production SMTP, email confirmation, password reset and JWT session recovery are implemented; natural expiry and replacement refresh cookie verified. Owner reports 141/141 local integration tests after the latest auth changes; CI and both deployments succeeded for the 10 December decimal-input and template-load safety fixes; full regression and production acceptance remain pending. Broader promotion awaits critical safety, reliability and privacy checks in [todo.md](todo.md).
 
 ## Screenshots
 
@@ -21,8 +21,8 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 ## Features
 
 - **Exercise library:** browse system exercises, search exercises in the catalog and picker, and create or edit personal exercises with muscle-group assignments.
-- **Workout templates:** create reusable training plans and adjust the included exercises and planned sets.
-- **Workout sessions:** start from a template or build a session from scratch; record sets, weights and repetitions; resume an unfinished workout or discard it before starting another; add or remove exercises while the session is active.
+- **Workout templates:** create reusable training plans and adjust the included exercises and planned sets. Editing is gated on successful loading of the correct template, with retry on failure.
+- **Workout sessions:** start from a template or build a session from scratch; record sets, weights and repetitions (decimal comma or dot for weight, validated on leaving the input); resume an unfinished workout or discard it before starting another; add or remove exercises while the session is active.
 - **Training history:** review completed workouts and exercise history (dates, sets, repetitions and weights); expand a workout from an exercise's history to see its exercise list and set counts. Details are fetched on demand and cached for the current page visit. Active and discarded sessions are excluded.
 - **User accounts:** register, log in, confirm an email address before signing in, reset a forgotten password using an email link, and access only your own templates, sessions, and private exercises. System exercises are shared and read-only.
 
