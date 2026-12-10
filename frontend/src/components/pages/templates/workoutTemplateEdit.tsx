@@ -18,6 +18,8 @@ type SelectedExercise = {
 };
 
 type ActiveModal = "none" | "picker" | "create";
+type LoadStatus = "loading" | "success" | "error";
+
 export default function WorkoutTemplateEdit() {
 const navigate = useNavigate();
 const { id } = useParams<{ id: string }>();
@@ -26,9 +28,13 @@ const [notes, setNotes] = useState<string | null>(null);
 const [selectedExercises, setSelectedExercises] = useState<SelectedExercise[]>([]);
 const [error, setError] = useState<string | null>(null);
 const [activeModal,setActiveModal] = useState<ActiveModal>("none");
-
+const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
+const [retryCount, setRetryCount] = useState(0);
+const [loadedTemplateId, setLoadedTemplateId] =
+    useState<string | null>(null);
 async function fetchTemplate(templateId: string): Promise<Template | null> {
     const response = await fetchApi(`/api/workout-templates/${templateId}`);
+
     if(!response.ok) {
       const error = await response.text();
       console.error(error);
@@ -38,30 +44,53 @@ async function fetchTemplate(templateId: string): Promise<Template | null> {
     return data;
 }
 
+
+  
 useEffect(()=>
 {
-  if(!id) return;
-
+  if(!id) 
+  {
+    //setLoadStatus("error");
+    return;
+  }
+  
   let ignore = false;
-
 
   async function loadTemplate() {
     if(!id) return;
-    const data = await fetchTemplate(id);
-    if(!ignore && data) {
-      //setTemplate(data);
-      setTitle(data.title);
-      setNotes(data.notes);
-      setSelectedExercises(data.exercises);
+    try
+    {
+      const data = await fetchTemplate(id);
+      if (ignore) return;
+
+      if (!data) {
+          setLoadStatus("error");
+          return;
+      }
+      
+        //setTemplate(data);
+        setTitle(data.title);
+        setNotes(data.notes);
+        setSelectedExercises(data.exercises);
+        setLoadStatus("success");
+        setLoadedTemplateId(data.id);
+      
+    }
+    catch (err) {
+        if (ignore) return;
+
+        console.error(err);
+        setLoadStatus("error");
     }
   }
 
 
   loadTemplate();
+  
   return () => {
     ignore = true;
   };
-}, [id]);
+}, [id,retryCount]);
 
   function changeSets(exerciseId: string, delta: number) {
     setSelectedExercises((current) =>
@@ -76,6 +105,8 @@ useEffect(()=>
 
   async function handleSubmit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
+    if (loadStatus !== "success" || loadedTemplateId !== id)
+      return;
     setError(null);
     if(!id) {
       setError("Nieprawidłowy identyfikator planu");
@@ -120,6 +151,46 @@ useEffect(()=>
   );
 }
 
+if (!id || loadStatus === "error")
+{
+  return (
+    <section className="page stack templates-page">
+      <div className="page-header">
+    <button
+        className="btn back-button"
+        onClick={() => navigate("/workout-templates")}>
+        ← Wróć
+      </button>
+      </div>
+      Nie udało sie pobrać szablonu. Możesz spróbować ponownie.
+      <button
+      className="btn btn-secondary"
+      onClick={() => {
+    setLoadStatus("loading");
+    setError(null);
+    setRetryCount(prev => prev + 1);
+}}> Pobierz</button>
+
+    </section>
+  )
+}
+
+if (loadStatus === "loading" || loadedTemplateId !== id)
+{
+  return(
+    <section className="page stack templates-page">
+      <div className="page-header">
+    <button
+        className="btn back-button"
+        onClick={() => navigate("/workout-templates")}>
+        ← Wróć
+      </button>
+      </div>
+      Ładowanie
+      </section>
+  )
+}
+
 return(
     <section className="page stack templates-page">
       <div className="page-header">
@@ -129,6 +200,7 @@ return(
         ← Wróć
       </button>
       </div>
+      
       
       <form className="template-form" onSubmit={handleSubmit}>
         <div className="template-form-content">
