@@ -1,20 +1,20 @@
 # GymAssistant TODO — 1.X
 
-Updated: 9 December 2026 (implementation reconciled through `4d5f442`; owner reports 141/141 local integration tests; CI/CD for `7fffdc5` succeeded, latest CI/CD pending verification). Scope: 1.X only; no commitment to later major features or minor release dates. This file is the authoritative task-status register; see [ROADMAP.md](ROADMAP.md) for release gates. P0 blocks broader public launch/promotion; P1 improves readiness and reliability; P2/P3 are flexible and not release prerequisites. Tests specific to a feature are part of its completion. Conditional/evaluation tasks do not imply a commitment to implement. Stable task IDs should be retained when closing or moving tasks.
+Updated: 10 December 2026 (static code review findings triaged; implementation status unchanged). Previous implementation status: 9 December 2026 (implementation reconciled through `4d5f442`; owner reports 141/141 local integration tests; CI/CD for `7fffdc5` succeeded, latest CI/CD pending verification). Scope: 1.X only; no commitment to later major features or minor release dates. This file is the authoritative task-status register; see [ROADMAP.md](ROADMAP.md) for release gates. P0 blocks broader public launch/promotion; P1 improves readiness and reliability; P2/P3 are flexible and not release prerequisites. Tests specific to a feature are part of its completion. Conditional/evaluation tasks do not imply a commitment to implement. Stable task IDs should be retained when closing or moving tasks.
 
 | Priority | Open tasks |
 | --- | ---: |
-| P0 | 14 |
+| P0 | 15 |
 | P1 | 29 |
-| P2 | 53 |
+| P2 | 54 |
 | P3 | 30 |
-| Total | 126 |
+| Total | 128 |
 
-Completed: 5 of 131 tracked tasks (P0-01, P0-02, P0-03, P0-12, P1-11). The table counts open tasks only.
+Completed: 5 of 133 tracked tasks (P0-01, P0-02, P0-03, P0-12, P1-11). The table counts open tasks only.
 
 ## Near-term order
 
-Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; stable ID retained) and investigate slow refresh; next P0-05 → P0-04 → P0-06 → P0-07; finish P0-08 with provider-compatible redeploy verification. Investigate P1-31 early; promote to P0 if application-induced data corruption/loss is confirmed. Resolve P1-29/30 as appropriate before beta; then remaining P0 and closed beta (P1-28). The live application already has real early-access users (owner and family member, owner report); resolve critical findings before expanding access or promotion. Prioritize P2-16 model design and migration safety before expanding the user base; implementation scope remains to be agreed.
+Investigate P0-17 (decimal weight input) first, then P0-18 (template edit after failed GET); monitor P1-12 (promoted to P0; stable ID retained) and investigate slow refresh; next P0-05 → P0-04 → P0-06 → P0-07; finish P0-08 with provider-compatible redeploy verification. Investigate P1-31 early; promote to P0 if application-induced data corruption/loss is confirmed. Resolve P1-29/30 as appropriate before beta; then remaining P0 and closed beta (P1-28). The live application already has real early-access users (owner and family member, owner report); resolve critical findings before expanding access or promotion. Prioritize P2-16 model design and migration safety before expanding the user base; implementation scope remains to be agreed.
 
 ## P0 — Critical / release blockers
 
@@ -23,18 +23,19 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 - [x] **P0-03** [Auth] Production real email delivery/reset verified on 1, 8 and 9 December (owner report); manual invalid token, weak password, successful reset, reused token and old/new password scenarios passed. Expired token HTTP integration test added in `7fffdc5` (400, InvalidToken, unchanged password); CI and both deployments succeeded. Generic frontend failure message is accepted for now; more actionable password-policy/token error UX tracked in P1-20/21. SMTP failures and abuse remain P0-06/07.
 - [ ] **P0-04** [Auth] Partial: confirmation/resend, login/refresh gating and concurrent activation handling implemented 7 December; production happy path passed 7–8 December. On 9 December `4d5f442` added a dedicated email-confirmation Data Protection token provider with explicit 24-hour lifetime and separate options; default reset provider retained. Added 12 tests covering valid/invalid/expired/repeated/concurrent confirmation, resend delivery/non-delivery and equal responses, login/refresh denial and provider lifetime independence. Concurrent request test does not guarantee a database concurrency conflict. Owner reports 141/141 total tests locally; latest CI/CD not yet verified. Remaining: add account creation timestamp, handle non-string error bodies in ConfirmEmailPage, verify deployment and production acceptance including resend of old links (new provider name intentionally invalidates pre-change confirmation links). Existing-account transition P0-05; abuse/failures P0-06/07.
 - [ ] **P0-05** [Auth] Confirmation gating has now been deployed; existing unconfirmed accounts cannot obtain new tokens via login/refresh. Inventory existing accounts, confirm which test accounts may safely be removed, verify dependent data and revoke affected sessions; account for already-issued JWT lifetime. Do not delete user data without verifying ownership and intended disposition.
-- [ ] **P0-06** [Auth] Rate-limit authentication endpoints, including registration, login, password recovery and confirmation resend.
-- [ ] **P0-07** [Auth] Partial: resend returns the same normal response for missing, confirmed and unconfirmed accounts; login reveals confirmation status only after password verification. Remaining: handle SMTP failure after successful account creation and during resend/password recovery, avoid externally distinguishable responses/timing where feasible, review registration/confirmation disclosure and add tests.
+- [ ] **P0-06** [Auth] Rate-limit authentication endpoints, including registration, login, password recovery and confirmation resend. Verify Identity lockout behavior in the CheckPasswordAsync login flow; choose explicit abuse protection.
+- [ ] **P0-07** [Auth] Partial: resend returns the same normal response for missing, confirmed and unconfirmed accounts; login reveals confirmation status only after password verification. Remaining: handle SMTP failure after successful account creation and during resend/password recovery, avoid externally distinguishable responses/timing where feasible, review registration/confirmation disclosure and add tests. Validate required SMTP options at startup.
 - [ ] **P0-08** [Auth] Partial (8 December, `9452720`): four integration scenarios pass for confirmation/reset tokens across two hosts with preserved or deleted keys; Azure default persistent `/home/ASP.NET/DataProtection-Keys` verified by owner. Both pre-restart links succeeded after the old container was removed. No custom production key-store override added. On 9 December the email confirmation token provider changed its Data Protection purpose/name; old confirmation links are intentionally incompatible. Remaining: verify pre-deployment reset links and confirmation links generated with the new provider across a subsequent compatible deployment; do not treat old-provider confirmation failure as key loss; document/accept residual key protection risk (default key XML is not separately encrypted by Data Protection; restrict access, evaluate stronger protection as needed). See DEPLOYMENT.md.
 - [ ] **P0-09** [Security] Review resource ownership and isolation; verify PATCH rejects a set ID belonging to another exercise or user.
-- [ ] **P0-10** [Security] Partial: `/backend/publish/` and `/backend/migration.sql` added to .gitignore on 7 December; neither was included in the feature commit. Remaining: review secrets, actual deployed artifacts (exclude appsettings.Development.json), CORS, HTTPS and production configuration.
+- [ ] **P0-10** [Security] Partial: `/backend/publish/` and `/backend/migration.sql` added to .gitignore on 7 December; neither was included in the feature commit. Remaining: review secrets, actual deployed artifacts (exclude appsettings.Development.json), CORS, HTTPS and production configuration. Validate required SQL connection configuration at startup; review Origin/CSRF protection for cookie-authenticated operations (P1-04).
 - [ ] **P0-11** [Azure] Review SQL firewall rules and remove temporary access if still present.
 - [x] **P0-12** [Azure] Configure cost budgets and alerts (24 November): subscription-wide EUR 20 monthly budget; actual 50/80/100%, forecast 100%, email recipient confirmed; SQL overage disabled and default payment method present. Alerts are not a spending cap.
-- [ ] **P0-13** [Azure] Verify database backup availability and retention.
+- [ ] **P0-13** [Azure] Verify database backup availability and retention. Coordinate practical restore verification with P1-16 before public launch.
 - [ ] **P0-14** [QA] Complete production smoke tests: register/login/logout, exercise/template creation, start/resume/discard/finish/history; test lost connectivity, partial writes, API failure and blocking UI defects. Partial: first owner workout on production, 8 December (77 min, six exercises, 17 sets); core flow passed, muscle-group loading and set-value discrepancy remain under investigation. See [production workout report](PRODUCTION-WORKOUT-2026-12-08.md).
 - [ ] **P0-15** [Privacy] Prepare privacy policy and terms, make them available at registration, assess GDPR obligations, lawful bases, processors, health-data implications and retention.
 - [ ] **P0-16** [Privacy/Product] Provide administrator contact, basic bug-report channel and a manual process for data-rights requests.
-- [ ] **P0-17** [Workout/Frontend] Early-access user reported NaN when entering fractional weight (9 December; not yet reproduced). Reproduce on mobile and desktop with decimal comma and dot (e.g. 12,5 / 12.5), inspect input parsing, intermediate empty/partial input states, outgoing payload and persisted values. Accept valid fractional weights, reject invalid/non-finite values without displaying NaN or losing recorded data, verify save/reload/history round-trip, and add regression coverage. Coordinate with P1-08 and P1-31; root cause not yet established.
+- [ ] **P0-17** [Workout/Frontend] Early-access user reported NaN when entering fractional weight (9 December; not yet reproduced). Reproduce on mobile and desktop with decimal comma and dot (e.g. 12,5 / 12.5), inspect input parsing, intermediate empty/partial input states, outgoing payload and persisted values. Accept valid fractional weights, reject invalid/non-finite values without displaying NaN or losing recorded data, verify save/reload/history round-trip, and add regression coverage. Coordinate with P1-08 and P1-31; root cause not yet established. 10 December static review identifies Number(e.target.value) in workoutSessionExerciseDetailsPage.tsx as a candidate cause: decimal comma can yield NaN, serialized as null. Distinguish invalid/partial input from intentionally empty input; verify actual device behavior and round-trip before closing. Check history null presentation (P2-30).
+- [ ] **P0-18** [Templates/Frontend] Prevent destructive template updates after failed or incomplete GET. Static review (10 December) identifies workoutTemplateEdit.tsx rendering editable defaults after fetchTemplate returns null; PATCH synchronizes the collection and may remove omitted exercises. Reproduce against current code; render/enable editing only after successful load of the correct template, guard submit, offer safe retry, and verify failed GET cannot trigger PATCH or change persisted exercises. Include regression coverage; related P1-21/22. No production data loss confirmed.
 
 - [ ] **P1-12** [Azure; promoted to P0 on 24 November] Resolve production SQL connection timeouts after idle periods. On 25 November reproduced error -2 (12,010 ms post-login); Activity Log confirmed recurring pause/resume. Switched to Azure SQL Basic (5 DTU, 2 GB, USD 4.90/month); first login succeeded in 776 ms. Existing EnableRetryOnFailure retained; no timeout change. 8 December: login took 23.06 s after morning idle; next attempt 477.74 ms (browser). Per-step diagnostic logs added in `75cfb51`. During a restart, CheckPasswordAsync consumed 6296 of 7081 ms; after full container replacement it took 333 of 685 ms. SQL command timings were low in those samples; startup resource contention is a hypothesis, not proof of the morning latency cause or evidence of a new SQL timeout. 9 December: owner reported immediate first login (no measured duration); natural expiry refresh took 8.16 s and retried workout GET 2.36 s. Cause not established; password hashing cannot directly explain refresh latency. Remaining: monitor/reproduce cold/warm login and refresh with browser timing, trace and per-step logs; monitor SQL and App Service metrics, investigate duplicate logout requests and distinguish connection-open, middleware and handler timing. Retain secure hashing settings. See DEPLOYMENT.md.
 
@@ -42,9 +43,9 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 
 - [ ] **P1-01** [Auth] Implement self-service account deletion.
 - [ ] **P1-02** [Auth] Implement password change for authenticated users.
-- [ ] **P1-03** [Auth] Extend integration tests for refresh, logout, expired/revoked tokens and outstanding password-reset cases.
+- [ ] **P1-03** [Auth] Extend integration tests for refresh, logout, expired/revoked tokens and outstanding password-reset cases. Verify successful rotation, rejection of the old token and concurrent use of the same refresh token; ensure logout revocation.
 - [ ] **P1-04** [Auth] Review access-token storage in localStorage and XSS/CSRF tradeoffs.
-- [ ] **P1-05** [Auth] Verify and improve logout behavior when the backend is unreachable.
+- [ ] **P1-05** [Auth] Verify and improve logout behavior when the backend is unreachable. Handle rejected logout Promise in UI while preserving local cleanup; distinguish local logout from server revocation.
 - [ ] **P1-06** [Auth] Password reset already revokes all non-revoked refresh tokens and has local integration coverage. Remaining: verify production behavior and remaining JWT lifetime; implement/verify revocation for authenticated password change (P1-02).
 - [ ] **P1-07** [Security] Enforce one active workout per user against concurrent requests (consider a filtered unique SQL Server index).
 - [ ] **P1-08** [Security] Review input validation: negative weights/reps already rejected in session POST/PATCH; verify boundaries, text lengths and collection limits.
@@ -59,9 +60,9 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 - [ ] **P1-18** [Workout] Test authorization expiry during an active workout.
 - [ ] **P1-19** [UI/UX] Verify main screens on physical Android/iOS devices, including keyboard, scrolling and active workout interactions.
 - [ ] **P1-20** [API] Standardize API error responses (e.g. ProblemDetails). Partial: global unhandled exception response and trace logging implemented in `927a1a7`; integration test passed locally (owner report). Remaining: remove temporary Development-only test endpoint, verify deployment and align expected error responses across endpoints, including stable password-reset token/password-policy errors.
-- [ ] **P1-21** [Frontend] Distinguish network, validation and server errors; handle timeouts, safe manual retries and reconnection; present actionable password-policy errors and invalid/expired reset-link messages.
-- [ ] **P1-22** [Frontend] Partial: login and confirmation resend now use mutual ref guards and disabled controls; registration has a submission guard. Confirmation endpoint handles concurrent activation. Remaining: verify other forms, including template editing.
-- [ ] **P1-23** [Tests] Extend backend integration tests for remaining ownership, validation and concurrency cases.
+- [ ] **P1-21** [Frontend] Distinguish network, validation and server errors; handle timeouts, safe manual retries and reconnection; present actionable password-policy errors and invalid/expired reset-link messages. Distinguish temporary refresh failures (500/429/network) from definitive invalid-session responses; offer retry after /me failure. Audit GET loading/success/empty/error states in templates, workout history/setup/summary and exercise picker/forms; reset stale modal errors. Prioritize data-modifying views (P0-18).
+- [ ] **P1-22** [Frontend] Partial: login and confirmation resend now use mutual ref guards and disabled controls; registration has a submission guard. Confirmation endpoint handles concurrent activation. Remaining: verify other forms, including template editing. Template editing: guard duplicate submissions and handle network exceptions; failed-load protection tracked separately in P0-18.
+- [ ] **P1-23** [Tests] Extend backend integration tests for remaining ownership, validation and concurrency cases. Verify concurrent finish versus set PATCH and other lifecycle writes; risk to verify, not confirmed defect.
 - [ ] **P1-24** [Tests] Isolate/reset test data between integration tests.
 - [ ] **P1-25** [Tests] Test selected SQL Server-specific behavior using a real SQL Server instance (e.g. Testcontainers).
 - [ ] **P1-26** [Privacy] Provide user-data export; ensure applicable rights can be fulfilled manually before automation.
@@ -103,9 +104,9 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 - [ ] **P2-27** [History] Delete completed workout sessions.
 - [ ] **P2-28** [History] Redesign workout summary: compact read-only exercise list, drill-down into historical sets, elapsed time, exercise/set counts and meaningful metrics by tracking type; define representative set (e.g. best/last) and avoid aggregating incompatible units; coordinate with P2-16; reuse GET /api/workout-sessions/{id}, not a new summary endpoint.
 - [ ] **P2-29** [History] Filter workout history by date range.
-- [ ] **P2-30** [History] Improve exercise history formatting, null values, spacing, oversized headers and empty/error navigation.
+- [ ] **P2-30** [History] Improve exercise history formatting, null values, spacing, oversized headers and empty/error navigation. Do not display missing weight/reps as zero; retain Back navigation on empty history and fix notes rendering in workoutSessionsPage.tsx.
 - [ ] **P2-31** [UI/UX] Unify buttons, forms, modals, cards, headers, spacing and typography; reduce exercise card height and improve mobile screen use.
-- [ ] **P2-32** [UI/UX] Standardize loading, saving, disabled and empty states.
+- [ ] **P2-32** [UI/UX] Standardize loading, saving, disabled and empty states. Distinguish successful empty results from failed requests and provide consistent retry states (P1-21).
 - [ ] **P2-33** [UI/UX] Confirm destructive operations.
 - [ ] **P2-34** [UI/UX] Improve layout on larger screens.
 - [ ] **P2-35** [UI/UX] Add installable PWA support (not offline synchronization).
@@ -113,7 +114,7 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 - [ ] **P2-37** [Frontend] Inform users when connectivity is unavailable.
 - [ ] **P2-38** [Frontend] Add React Error Boundary.
 - [ ] **P2-39** [Frontend] Add a useful 404 page.
-- [ ] **P2-40** [Tests] Introduce frontend unit/component tests for sets, dirtyIds and fetchApi.
+- [ ] **P2-40** [Tests] Introduce frontend unit/component tests for sets, dirtyIds and fetchApi. Prioritize regression coverage for decimal parsing, template GET failure and refresh concurrency/error handling as part of the relevant P0/P1 fixes; test partial saves.
 - [ ] **P2-41** [Tests] Add automated end-to-end tests for main flows.
 - [ ] **P2-42** [Tests] Report code coverage in CI.
 - [ ] **P2-43** [Tech debt] Organize CSS by responsibility and remove cross-feature selectors and duplication.
@@ -129,6 +130,8 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 - [ ] **P2-52** [Exercises] Expose or verify editing the name of an owned private exercise in the UI (backend private-exercise PATCH already supports editing per existing docs); define historical-name semantics and keep system exercises read-only.
 - [ ] **P2-53** [History] Allow correcting recorded sets in finished workouts; design a dedicated authorized edit flow, validation and historical consistency without weakening existing active-session lifecycle guards.
 
+- [ ] **P2-54** [Development] Verify DevelopmentUserSeeder creates a usable confirmed development account after email-confirmation gating; fix development seeding only, without weakening production confirmation requirements.
+
 ## P3 — Low / optional and technical improvements
 
 - [ ] **P3-01** [Auth] Automatically delete unconfirmed accounts after seven days; avoid deleting accounts with existing training data, handle confirmation races and schedule reliably.
@@ -143,7 +146,7 @@ Investigate P0-17 (decimal weight input) first; monitor P1-12 (promoted to P0; s
 - [ ] **P3-10** [Workout] Evaluate automatic creation of an empty set after filling the last one.
 - [ ] **P3-11** [Workout] Evaluate allowing the same exercise multiple times per session.
 - [ ] **P3-12** [History] Add pagination when record volume warrants it.
-- [ ] **P3-13** [UI/UX] Improve accessibility (critical accessibility defects take higher priority).
+- [ ] **P3-13** [UI/UX] Improve accessibility (critical accessibility defects take higher priority). Use native links/buttons for clickable cards; verify dialog semantics, focus trap/restore and Escape.
 - [ ] **P3-14** [UI/UX] Evaluate light/dark themes.
 - [ ] **P3-15** [UI/UX] Consider subtle animations and transitions.
 - [ ] **P3-16** [Frontend] Consider automatic retries only for safe/idempotent operations.
