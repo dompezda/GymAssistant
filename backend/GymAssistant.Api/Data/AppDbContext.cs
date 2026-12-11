@@ -14,6 +14,9 @@ public class AppDbContext : IdentityUserContext<ApplicationUser, Guid>
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<ApplicationUser>()
+            .Property(x=>x.CreatedAt);
+
         modelBuilder.Entity<RefreshToken>()
             .HasOne(x => x.ApplicationUser)
             .WithMany(x => x.RefreshTokens)
