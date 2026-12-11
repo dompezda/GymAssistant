@@ -150,7 +150,7 @@ async function handleSubmit(
     });
 
     if (!response.ok) {
-      setError(await response.text());
+      setError(await response.json());
       return;
     }
 
