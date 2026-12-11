@@ -33,11 +33,13 @@ const [retryCount, setRetryCount] = useState(0);
 const [loadedTemplateId, setLoadedTemplateId] =
     useState<string | null>(null);
 async function fetchTemplate(templateId: string): Promise<Template | null> {
-    const response = await fetchApi(`/api/workout-templates/${templateId}`);
-
+ 
+  const response = await fetchApi(`/api/workout-templates/${templateId}`);
+    
     if(!response.ok) {
       const error = await response.text();
-      console.error(error);
+      setError(error);
+      setLoadStatus("error");
       return null;
     }
     const data = await response.json();
@@ -48,9 +50,9 @@ async function fetchTemplate(templateId: string): Promise<Template | null> {
   
 useEffect(()=>
 {
+  console.log("test");
   if(!id) 
   {
-    //setLoadStatus("error");
     return;
   }
   
