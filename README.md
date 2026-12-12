@@ -4,7 +4,7 @@
 
 GymAssistant helps users organize exercises, prepare workout templates, track sets during a training session, and review completed workouts. It is a personal portfolio project and is actively being developed.
 
-> **Project status (10 December 2026):** live early access, with real workouts already recorded. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Production SMTP, email confirmation, password reset and JWT session recovery are implemented; natural expiry and replacement refresh cookie verified. Owner reports 141/141 local integration tests after the latest auth changes; CI and both deployments succeeded for the 10 December decimal-input and template-load safety fixes; full regression and production acceptance remain pending. Broader promotion awaits critical safety, reliability and privacy checks in [todo.md](todo.md).
+> **Project status (12 December 2026):** live early access, with real workouts already recorded. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Production SMTP, email confirmation, password reset and JWT session recovery are implemented; natural expiry and replacement refresh cookie verified. Owner reports 141/141 local integration tests on 11 December; CI and both deployments succeeded for `b0afefb`, including the account creation timestamp and frontend error-handling changes. Production migration and new-account timestamp verified by owner on 12 December; full regression and production acceptance remain pending. Broader promotion awaits critical safety, reliability and privacy checks in [todo.md](todo.md).
 
 ## Screenshots
 
@@ -24,7 +24,7 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 - **Workout templates:** create reusable training plans and adjust the included exercises and planned sets. Editing is gated on successful loading of the correct template, with retry on failure.
 - **Workout sessions:** start from a template or build a session from scratch; record sets, weights and repetitions (decimal comma or dot for weight, validated on leaving the input); resume an unfinished workout or discard it before starting another; add or remove exercises while the session is active.
 - **Training history:** review completed workouts and exercise history (dates, sets, repetitions and weights); expand a workout from an exercise's history to see its exercise list and set counts. Details are fetched on demand and cached for the current page visit. Active and discarded sessions are excluded.
-- **User accounts:** register, log in, confirm an email address before signing in, reset a forgotten password using an email link, and access only your own templates, sessions, and private exercises. System exercises are shared and read-only.
+- **User accounts:** register, log in, confirm an email address before signing in, reset a forgotten password using an email link, and access only your own templates, sessions, and private exercises. System exercises are shared and read-only. New accounts store a UTC creation timestamp; pre-migration accounts retain an unknown (NULL) timestamp.
 
 ## Tech stack
 
@@ -102,12 +102,12 @@ The reset URL points to the frontend origin configured by `Frontend:Origin`. Pro
 dotnet test backend/GymAssistant.sln
 ```
 
-## Azure deployment status (9 December 2026)
+## Azure deployment status (12 December 2026)
 
 - **Frontend:** [www.gymassistant.pl](https://www.gymassistant.pl/), Azure Static Web Apps.
 - **Backend:** `gymassistant-api`, Linux / .NET 10, Basic B1, one instance, Always On, Poland Central; [api.gymassistant.pl](https://api.gymassistant.pl/) with Azure-managed TLS (SNI).
 - **Database:** Azure SQL Basic (5 DTU, 2 GB), Managed Identity, 100 seeded system exercises. Portal estimate USD 4.90/month.
-- **CI/CD:** automated frontend and backend deployments via GitHub Actions. Production frontend build uses `VITE_API_URL=https://api.gymassistant.pl`.
+- **CI/CD:** automated frontend and backend deployments via GitHub Actions. Production frontend build uses `VITE_API_URL=https://api.gymassistant.pl`. Production schema changes are applied separately using reviewed EF Core SQL scripts before compatible backend deployment; see DEPLOYMENT.md.
 - **Cost control:** monthly EUR 20 subscription budget with actual and forecast email alerts; not a hard spending cap.
 - **Verification:** unauthenticated exercise GET on custom API domain returned 401; repeated session recovery and logout/reload succeeded. Natural JWT expiry and replacement refresh cookie verified on 9 December.
 - **Known production issue:** SQL connection timeouts mitigated by switching to Basic; first login succeeded, but intermittent login/refresh latency remains under investigation (P1-12, promoted to P0). See [DEPLOYMENT.md](DEPLOYMENT.md).
