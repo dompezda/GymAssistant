@@ -5,6 +5,7 @@
 - Applied the reviewed, transactional EF Core SQL delta for `CreatedAt` manually on production before pushing/deploying the pending commits. Prior migration history checked; new account stored a UTC timestamp and legacy accounts remained NULL (owner report).
 - GitHub Actions CI and both Azure deployments succeeded for `b0afefb` (CI run 48964583674, backend 48964583692, frontend 48964583681).
 - Agreed to retain manual SQL migrations and manual smoke checks at current scale. Closed P1-15; staging and automated smoke checks deferred (P2-08). Public roadmap deferred (P3-28); P0 takes priority. 6 of 133 tasks complete, 127 open (15 P0, 28 P1, 54 P2, 30 P3).
+- Owner accepted P0-17 after successful demo testing and no observed issues during the 11 December production workout; no targeted decimal retest during that workout. Broader regression remains P2-40. Demonstrated P0-18 blocked GET showing error/retry without edit/save controls, followed by successful retry on demo. P0-18 remains open for remaining safety checks. 7 of 133 tasks complete, 126 open (14 P0, 28 P1, 54 P2, 30 P3).
 
 ## 11 December 2026
 
