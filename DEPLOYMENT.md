@@ -1,6 +1,6 @@
 # GymAssistant — deployment
 
-Updated: 9 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
+Updated: 12 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
 
 ## Production topology
 
@@ -12,6 +12,13 @@ Updated: 9 December 2026. Configuration and manual checks below reflect the owne
 | SQL | GymAssistantDb, Azure SQL Basic, 5 DTU, 2 GB, Poland Central |
 | Database identity | System-assigned Managed Identity, db_datareader/db_datawriter; migrations run separately with admin permissions |
 | CI/CD | GitHub Actions, frontend and backend automated deployment |
+
+## Production EF Core migration strategy (12 December 2026)
+
+- Keep EF migrations and model snapshots in Git. Apply and test migrations on local/demo SQL first. Generate the SQL delta from the actual last production migration, review DDL/data changes and compatibility with the running backend; check backup/restore readiness before risky changes (P0-13/P1-16).
+- Confirm target database and `__EFMigrationsHistory` before executing. For compatible transactional SQL, enable `SET XACT_ABORT ON` and run the reviewed script with separate administrative permissions; verify schema and migration history. Deploy the new backend only after a successful compatible migration and run targeted smoke checks. For breaking changes, plan staged expand/contract or controlled downtime; do not assume application rollback reverses schema changes.
+- On 12 December the owner verified the previous production migration `20261121100404_ConfigureWorkoutSetWeightPrecision` and ran the generated delta to `20261211161818_add column CreatedAt fro ApplicationUser`: `ALTER TABLE [AspNetUsers] ADD [CreatedAt] datetime2 NULL` and EF history insert in one transaction. No default or backfill. Owner confirmed the new column and, after deployment, legacy NULLs and a populated new-account timestamp. CI run 48964583674 and backend/frontend runs 48964583692/48964583681 succeeded for `b0afefb`.
+- P1-15 closed for the current manual strategy. Migration bundles/idempotent scripts, gated CI/CD automation, separate staging and automated smoke checks are future improvements, not current requirements. Keep generated local migration scripts and credentials out of Git. Backup/restore and deployment rollback work remains open.
 
 ## DNS and HTTPS
 
