@@ -30,7 +30,7 @@ const authContextValue: AuthContextValue = {
     errorMessage: errorMessage
 };
 useEffect(() => {
-    console.log("Auth state changed:", status, user);
+
 }, [status, user]);
 
     const apiUrl = getApiUrl();

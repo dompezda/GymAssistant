@@ -49,8 +49,6 @@ export default function WorkoutSessionSummaryPage() {
   const [session, setSession] = useState<WorkoutSession | null>(null);
 
   useEffect(() => {
-    console.log(id);
-
     if (!id) return;
 
     async function initSession(sessionId: string) {

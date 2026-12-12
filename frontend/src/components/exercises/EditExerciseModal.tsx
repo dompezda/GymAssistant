@@ -52,8 +52,6 @@ export default function EditExerciseModal({
             setError("Błąd edycji ćwiczenia.");
             return;
         }
-        const result = await response.json();
-        console.log("Edited exercise with ID:", result);
         await onUpdated();
     }
 

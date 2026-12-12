@@ -32,15 +32,12 @@ const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
 const [retryCount, setRetryCount] = useState(0);
 const [loadedTemplateId, setLoadedTemplateId] =
     useState<string | null>(null);
-async function fetchTemplate(templateId: string): Promise<Template | null> {
- 
+async function fetchTemplate(templateId: string): Promise<Template> {
+
   const response = await fetchApi(`/api/workout-templates/${templateId}`);
-    
-    if(!response.ok) {
-      const error = await response.text();
-      setError(error);
-      setLoadStatus("error");
-      return null;
+     
+    if (!response.ok) {
+      throw new Error(await response.text());
     }
     const data = await response.json();
     return data;
@@ -50,44 +47,39 @@ async function fetchTemplate(templateId: string): Promise<Template | null> {
   
 useEffect(()=>
 {
-  console.log("test");
+  async function loadTemplate(id:string) {
+    console.log("loadTemple");
+    try
+    { 
+      setLoadStatus("loading");
+      setError(null);
+      const data = await fetchTemplate(id);
+      if (ignore) return;
+      setTitle(data.title);
+      setNotes(data.notes);
+      setSelectedExercises(data.exercises);
+      setLoadStatus("success");
+      setLoadedTemplateId(data.id);  
+    }
+    catch (err) {
+        if (ignore) return;
+        if(err instanceof Error)
+          setError(err.message);
+        else
+          setError("Nie udało się pobrać szablonu. Spróbuj ponownie później.");
+        console.error(err);
+        setLoadStatus("error");
+    }
+  }
+
   if(!id) 
   {
     return;
   }
   
   let ignore = false;
-
-  async function loadTemplate() {
-    if(!id) return;
-    try
-    {
-      const data = await fetchTemplate(id);
-      if (ignore) return;
-
-      if (!data) {
-          setLoadStatus("error");
-          return;
-      }
-      
-        //setTemplate(data);
-        setTitle(data.title);
-        setNotes(data.notes);
-        setSelectedExercises(data.exercises);
-        setLoadStatus("success");
-        setLoadedTemplateId(data.id);
-      
-    }
-    catch (err) {
-        if (ignore) return;
-
-        console.error(err);
-        setLoadStatus("error");
-    }
-  }
-
-
-  loadTemplate();
+  console.log(ignore);
+  loadTemplate(id);
   
   return () => {
     ignore = true;

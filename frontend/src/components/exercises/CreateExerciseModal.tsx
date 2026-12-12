@@ -47,7 +47,6 @@ async function createExercise(exercise : ExerciseFormValues){
     return;
   }
   const result: Exercise = await response.json();
-  console.log("Created exercise with ID:", result.id);
   await onCreated(result);
 }
 
