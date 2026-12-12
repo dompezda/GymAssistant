@@ -1,5 +1,17 @@
 # GymAssistant — historical development notes
 
+## 12 December 2026
+
+- Applied the reviewed, transactional EF Core SQL delta for `CreatedAt` manually on production before pushing/deploying the pending commits. Prior migration history checked; new account stored a UTC timestamp and legacy accounts remained NULL (owner report).
+- GitHub Actions CI and both Azure deployments succeeded for `b0afefb` (CI run 48964583674, backend 48964583692, frontend 48964583681).
+- Agreed to retain manual SQL migrations and manual smoke checks at current scale. Closed P1-15; staging and automated smoke checks deferred (P2-08). Public roadmap deferred (P3-28); P0 takes priority. 6 of 133 tasks complete, 127 open (15 P0, 28 P1, 54 P2, 30 P3).
+
+## 11 December 2026
+
+- `cac7439`: workout-session setup reads JSON error response instead of raw text; non-string/malformed response handling remains P1-21.
+- `e9d6dcc`: template edit GET failure now sets error text and status; stale failure state updates bypass the effect guard and debug logging remains. P0-18 acceptance remains open.
+- `b0afefb`: added nullable `ApplicationUser.CreatedAt` initialized with `DateTime.UtcNow`, EF model mapping, migration and snapshot. SQL Server datetime2 column has no database default and existing accounts are not backfilled. Owner reports 141/141 local integration tests; no new tests added in these three commits. Deployment completed on 12 December.
+
 ## 10 December 2026
 
 - Triaged static review findings (`c0de2e0`); 133 tracked tasks, 128 open (15 P0, 29 P1, 54 P2, 30 P3).
