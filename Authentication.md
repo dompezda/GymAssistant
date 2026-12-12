@@ -44,6 +44,8 @@ Email = request.Email
 
 The current application therefore treats email as the user-facing login identifier while Identity `UserName` is used only as the matching technical username value.
 
+Since `b0afefb` (11 December 2026), `ApplicationUser.CreatedAt` is a nullable `DateTime` initialized with `DateTime.UtcNow` in the application. The SQL Server migration adds `AspNetUsers.CreatedAt` as nullable `datetime2` without a database default or backfill; pre-existing accounts retain NULL (unknown registration date). No registration request contract change. Owner verified the new-account timestamp and legacy NULL values on production on 12 December; targeted regression coverage remains open.
+
 Identity configuration currently requires:
 
 ```txt
