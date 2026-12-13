@@ -307,13 +307,32 @@ public static class AuthEndpoints
             {
                 return Results.BadRequest(new[] { "Email i hasło są wymagane." });
             }
+            if(!request.PrivacyPolicyAcknowledged || !request.TermsAccepted)
+            {
+                return Results.BadRequest(new[] 
+                {
+                    "Wymagana jest akceptacja regulaminu oraz potwierdzenie zapoznania się z polityką prywatności."
+                });
+            }
+            if(request.TermsVersion != LegalDocumentVersions.Terms ||
+                request.PrivacyPolicyVersion != LegalDocumentVersions.PrivacyPolicy)
+            {
+                return Results.BadRequest(new[]
+                {
+                    "Zaakceptowano nieaktualne wersje dokumentów. Odświeź stronę."
+                });
+            }
+            var acceptedAt = DateTime.UtcNow;
             var newUser = new ApplicationUser
             {
                 UserName = request.Email,
-                Email = request.Email
+                Email = request.Email,
+                TermsAcceptedAt = acceptedAt,
+                PrivacyPolicyAcknowledgedAt = acceptedAt,
+                TermsVersion = LegalDocumentVersions.Terms,
+                PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy
             };
             var result = await userManager.CreateAsync(newUser, request.Password);
-            
 
             if (!result.Succeeded)
             {
@@ -430,7 +449,11 @@ public record ResetPasswordRequest(
 public record RegisterRequest
 (
     string Email,
-    string Password
+    string Password,
+    bool TermsAccepted,
+    bool PrivacyPolicyAcknowledged,
+    string TermsVersion,
+    string PrivacyPolicyVersion
 );
 public record AuthMeResponse(
     Guid Id,

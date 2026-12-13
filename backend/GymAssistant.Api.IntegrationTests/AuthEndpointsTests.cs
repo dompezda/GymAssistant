@@ -4,6 +4,7 @@ using GymAssistant.Api.Authentication;
 using GymAssistant.Api.Data;
 using GymAssistant.Api.Endpoints;
 using GymAssistant.Api.Models;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -12,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
+using Microsoft.VisualBasic;
 
 public class AuthEndpointsTests : IClassFixture<GymAssistantWebApplicationFactory>
 {
@@ -32,7 +34,7 @@ public class AuthEndpointsTests : IClassFixture<GymAssistantWebApplicationFactor
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var email = Guid.NewGuid().ToString()+"@gmail.com";
         var pass = "Qweqwe123!@#";
-        var req = new RegisterRequest(email,pass);
+        var req = new RegisterRequest(email,pass,true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
         //Act
         Assert.False(await db.Users.AnyAsync(x => x.Email == email));
         var res = await _client.PostAsJsonAsync("/api/auth/register",req);
@@ -61,7 +63,7 @@ public class AuthEndpointsTests : IClassFixture<GymAssistantWebApplicationFactor
         Assert.NotNull(user1);
         Assert.NotNull(user1.Email);
         var pass = "Qweqwe123!@#";
-        var req = new RegisterRequest(user1.Email,pass);
+        var req = new RegisterRequest(user1.Email,pass,true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
         //Act
         var res = await _client.PostAsJsonAsync("/api/auth/register",req);
         //Assert
@@ -79,17 +81,141 @@ public async Task Register_ShouldRejectWeakPassword()
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
     var email = $"{Guid.NewGuid()}@example.com";
-    var request = new RegisterRequest(email, "123");
-
+    var req = new RegisterRequest(email,"123",true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+       
     // Act
     var response = await _client.PostAsJsonAsync(
-        "/api/auth/register", request);
+        "/api/auth/register", req);
 
     // Assert
     Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     Assert.False(await db.Users.AnyAsync(x => x.Email == email));
 }
 
+
+[Theory]
+[InlineData(false, true)]
+[InlineData(true, false)]
+[InlineData(false, false)]
+public async Task Register_ShouldRejectMissingLegalAcceptance(
+    bool termsAccepted,
+    bool privacyPolicyAcknowledged)
+    {
+            // Arrange
+    using var scope = _factory.Services.CreateScope();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var fakeEmailSender = scope.ServiceProvider
+        .GetRequiredService<IEmailSender>() as FakeEmailSender;
+
+    Assert.NotNull(fakeEmailSender);
+
+    var email = $"{Guid.NewGuid()}@example.com";
+    var req = new RegisterRequest(email,"Password123!",termsAccepted,privacyPolicyAcknowledged,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+       
+    // Act
+    var response = await _client.PostAsJsonAsync(
+        "/api/auth/register", req);
+    var text = await response.Content.ReadAsStringAsync();
+    //Assert
+    Assert.Equal(HttpStatusCode.BadRequest,response.StatusCode);
+    Assert.Contains("Wymagana jest akceptacja regulaminu oraz potwierdzenie zapoznania się z polityką prywatności.",text);
+    Assert.Null(await userManager.FindByEmailAsync(email));
+    Assert.DoesNotContain(fakeEmailSender.SentEmails, x => x.Email == email);
+    }
+
+
+[Theory]
+[InlineData("invalid", LegalDocumentVersions.PrivacyPolicy)]
+[InlineData(LegalDocumentVersions.Terms, "invalid")]
+[InlineData("invalid", "invalid")]
+public async Task Register_ShouldRejectInvalidLegalDocumentVersions(
+    string termsVersion,
+    string privacyPolicyVersion)
+{
+    using var scope = _factory.Services.CreateScope();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var fakeEmailSender = scope.ServiceProvider
+        .GetRequiredService<IEmailSender>() as FakeEmailSender;
+
+    Assert.NotNull(fakeEmailSender);
+
+    var email = $"{Guid.NewGuid()}@example.com";
+    var req = new RegisterRequest(email,"Password123!",true,true,termsVersion,privacyPolicyVersion);
+       
+    // Act
+    var response = await _client.PostAsJsonAsync(
+        "/api/auth/register", req);
+    var text = await response.Content.ReadAsStringAsync();
+    //Assert
+    Assert.Equal(HttpStatusCode.BadRequest,response.StatusCode);
+    Assert.Contains("Zaakceptowano nieaktualne wersje dokumentów. Odświeź stronę.",text);
+    Assert.Null(await userManager.FindByEmailAsync(email));
+    Assert.DoesNotContain(fakeEmailSender.SentEmails, x => x.Email == email);
+}
+
+
+[Fact]
+public async Task Register_ShouldRejectRequestWithoutLegalFields()
+{
+    //Arrange
+    using var scope = _factory.Services.CreateScope();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var fakeEmailSender = scope.ServiceProvider
+        .GetRequiredService<IEmailSender>() as FakeEmailSender;
+
+    Assert.NotNull(fakeEmailSender);
+    var email = $"{Guid.NewGuid()}@gmail.com";
+    var req = new
+    {
+        Email = email,
+        Password = "Password123!"
+    };
+        // Act
+    var response = await _client.PostAsJsonAsync(
+        "/api/auth/register", req);
+    var text = await response.Content.ReadAsStringAsync();
+    //Assert
+    Assert.Contains("Wymagana jest akceptacja regulaminu oraz potwierdzenie zapoznania się z polityką prywatności.",text);
+    Assert.Null(await userManager.FindByEmailAsync(email));
+    Assert.DoesNotContain(fakeEmailSender.SentEmails, x => x.Email == email);
+    Assert.Equal(HttpStatusCode.BadRequest,response.StatusCode);       
+}
+
+
+[Fact]
+public async Task Register_ShouldPersistLegalAcceptance()
+{
+    //Arrange
+    using var scope = _factory.Services.CreateScope();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var fakeEmailSender = scope.ServiceProvider
+        .GetRequiredService<IEmailSender>() as FakeEmailSender;
+
+    Assert.NotNull(fakeEmailSender);
+
+    var email = $"{Guid.NewGuid()}@example.com";
+    var req = new RegisterRequest(email,"Password123!",true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+       
+       
+    // Act
+    var before = DateTime.UtcNow;
+    var response = await _client.PostAsJsonAsync(
+        "/api/auth/register", req);
+    var after = DateTime.UtcNow;
+    //Assert
+    Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+    var user = await userManager.FindByEmailAsync(email);
+    Assert.NotNull(user);
+    Assert.Contains(fakeEmailSender.SentEmails, x => x.Email == email);
+    Assert.NotNull(user.TermsAcceptedAt);
+    Assert.NotNull(user.PrivacyPolicyAcknowledgedAt);
+
+    Assert.Equal(LegalDocumentVersions.PrivacyPolicy, user.PrivacyPolicyVersion);
+    Assert.Equal(LegalDocumentVersions.Terms, user.TermsVersion);
+
+    Assert.Equal(user.TermsAcceptedAt, user.PrivacyPolicyAcknowledgedAt);
+    Assert.InRange(user.TermsAcceptedAt.Value, before, after);
+}
 
 [Theory]
 [InlineData("", "Password123!")]
