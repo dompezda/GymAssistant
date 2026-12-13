@@ -1,5 +1,16 @@
 # GymAssistant — historical development notes
 
+## 13 December 2026
+
+- `f4ed4e2`: require both legal-document acknowledgements and exact v1.0 versions in registration; persist server-generated UTC dates and version strings in four nullable user columns. Eight new integration cases; owner reports 149/149 locally.
+- `c7d7df6`: public /terms and /privacy-policy pages, shared Markdown renderer, required registration checkboxes and legal-document links.
+- Applied reviewed transactional SQL delta with XACT_ABORT ON from CreatedAt migration to `20261213125754_AddLegalDocumentAcceptanceToUsers` before deployment. Owner verified all four columns and EF history; logout/login worked with the existing backend. No legacy acceptance backfill.
+- `94e1b72`: add LocalDB-only account-deletion dry run with placeholder UserId and rollback. Verified production FK inventory; missing Exercise owner FK and template/session NO_ACTION relationship noted. Local test removed nine owned dependent records and zero unrelated dependent records in the fixture; rollback restored basic rows. No production deletion.
+- `1033149`: finalize published retention wording: weekly review after 30 days for eligible unconfirmed accounts and expired/revoked refresh tokens (earlier event); individual handling of legacy/training-data accounts; seven-day PITR and erasure replay before restored service is reopened. Two legacy unconfirmed accounts have training data, no production rows qualified under the dated cleanup queries. Manual execution and secure deletion ledger remain open.
+- Contact alias and infrastructure/retention checks recorded in `9a13a13`; reproduced registration SMTP outage recorded in `86a8561`. MFA/SMTP compatibility, rights handling, export, production-safe deletion and legal assessment remain open.
+- CI run 49134199825 initially failed at 148/149 on EmailConfirmation_ShouldHandleConcurrentRequests (one HTTP 500); rerun succeeded. Backend deployment 49134199886 and frontend deployment 49134199887 succeeded for `1033149`. Deploy workflows ran independently of CI; gating is a follow-up. Owner reports app appears to work; full production registration, activation and persisted acknowledgement acceptance not yet explicitly verified.
+- No additional backlog item closed; 7 of 133 tracked tasks complete, 126 open (14 P0, 28 P1, 54 P2, 30 P3). P0-15 is implemented/deployed in part, not legal or operational sign-off.
+
 ## 12 December 2026
 
 - Applied the reviewed, transactional EF Core SQL delta for `CreatedAt` manually on production before pushing/deploying the pending commits. Prior migration history checked; new account stored a UTC timestamp and legacy accounts remained NULL (owner report).
