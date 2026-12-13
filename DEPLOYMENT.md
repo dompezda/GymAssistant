@@ -1,6 +1,6 @@
 # GymAssistant — deployment
 
-Updated: 12 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
+Updated: 13 December 2026. Configuration and manual checks below reflect the owner's Azure portal and browser observations; this is not an independent audit of the Azure account.
 
 ## Production topology
 
@@ -18,6 +18,7 @@ Updated: 12 December 2026. Configuration and manual checks below reflect the own
 - Keep EF migrations and model snapshots in Git. Apply and test migrations on local/demo SQL first. Generate the SQL delta from the actual last production migration, review DDL/data changes and compatibility with the running backend; check backup/restore readiness before risky changes (P0-13/P1-16).
 - Confirm target database and `__EFMigrationsHistory` before executing. For compatible transactional SQL, enable `SET XACT_ABORT ON` and run the reviewed script with separate administrative permissions; verify schema and migration history. Deploy the new backend only after a successful compatible migration and run targeted smoke checks. For breaking changes, plan staged expand/contract or controlled downtime; do not assume application rollback reverses schema changes.
 - On 12 December the owner verified the previous production migration `20261121100404_ConfigureWorkoutSetWeightPrecision` and ran the generated delta to `20261211161818_add column CreatedAt fro ApplicationUser`: `ALTER TABLE [AspNetUsers] ADD [CreatedAt] datetime2 NULL` and EF history insert in one transaction. No default or backfill. Owner confirmed the new column and, after deployment, legacy NULLs and a populated new-account timestamp. CI run 48964583674 and backend/frontend runs 48964583692/48964583681 succeeded for `b0afefb`.
+- On 13 December the owner applied the delta from CreatedAt to `20261213125754_AddLegalDocumentAcceptanceToUsers` with XACT_ABORT ON and a transaction: two nullable datetime2 timestamps and two nullable nvarchar(32) version fields on AspNetUsers plus EF history insert. Schema/history verified; existing-backend logout/login succeeded. No data backfill. Commit `1033149` ultimately had successful CI (49134199825), API deploy (49134199886) and frontend deploy (49134199887). Initial CI failed on the existing confirmation-concurrency test (148/149); rerun succeeded. Deployment workflows were independent of CI; evaluate gating and coordinate future contract changes. Full post-deploy registration acceptance remains open.
 - P1-15 closed for the current manual strategy. Migration bundles/idempotent scripts, gated CI/CD automation, separate staging and automated smoke checks are future improvements, not current requirements. Keep generated local migration scripts and credentials out of Git. Backup/restore and deployment rollback work remains open.
 
 ## DNS and HTTPS
@@ -81,6 +82,13 @@ Owner measured morning login at 23.06 s and subsequent attempt at 477.74 ms (bro
 During replacement, password verification represented 88.9% of the handler; SQL commands were 18/19 ms in that login. Later commands were 9/10 ms. Startup overlap/resource contention is plausible but not proven; do not reduce password-hash cost. The documented App Service tier is B1 with Always On; actual current tier was not independently rechecked. Restart logs show approximately 40 s certificate update and 70 s warm-up in the second restart. An old-container shutdown after new-site readiness is expected in the observed sequence. Earlier browser logout took 22.19 s and two distinct logout requests appeared close together; investigate frontend initiation separately. First reload after idle returned a refresh taking 4.70 s.
 
 9 December: owner reported immediate first login (no measured time); during natural JWT expiry, workout GET 401 took 807 ms, refresh 200 took 8.16 s, and retry GET 200 took 2.36 s. Replacement cookie differed from original. P0-02 functionality verified; latency cause remains unknown. Next: keep diagnostics, correlate login/refresh browser timing, handler/SQL/App Service metrics, and investigate duplicate logout. P1-12 stays open. Do not infer the original SQL timeout is resolved or the morning latency has the same cause.
+
+## Data retention and recovery (13 December 2026)
+
+- Owner portal observations: Azure SQL Basic, 7-day PITR, LRS, no LTR configured, differential backups every 12 hours. No actual restore tested. Reapply recorded erasures before serving restored data; secure minimal deletion ledger and tested recovery procedure remain open.
+- App Service filesystem application logs configured for 30 days, 35 MB quota; no diagnostic settings observed, portal Application Insights integration off. Other provider diagnostics may differ.
+- Registration/contact mail uses OVHcloud Zimbra; dedicated contact alias verified inbound/outbound. Mailbox MFA and SMTP compatibility remain open. Provider agreements reviewed; transfer and other legal assessment remain open.
+- Published policy specifies weekly manual retention review for unconfirmed accounts without training data and expired/revoked tokens after 30 days; legacy and training-data accounts require individual review. No production deletion performed on 13 December. LocalDB-only `scripts/maintenance/DeleteUser.DryRun.sql` tests rollback, not a production administrative script. Production-safe deletion/export, in-transaction checks and actual cleanup remain P0-16/P1-09/P1-26.
 
 ## Open operational work
 
