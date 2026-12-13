@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function SettingsPage() {
 
@@ -13,7 +13,17 @@ export default function SettingsPage() {
             <h1 className="page-title">Ustawienia</h1>
           </header>
        </div>
-      <p>Tutaj będą ustawienia aplikacji.</p>
+      <div>
+      <h2>Informacje prawne</h2>
+      <Link to="/terms" target="_blank" rel="noopener noreferrer">
+          Regulamin GymAssistant
+      </Link>
+      </div>
+      <div>
+      <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer">
+          Polityką Prywatności.
+      </Link>
+      </div>
     </section>
   );
 }

@@ -150,6 +150,15 @@ export default function LoginPage() {
                     <Link to="/forgot-password">Zapomniałeś hasła?</Link>
                 </div>
             </form>
+            <div className="auth-switch legal-links">
+                <Link to="/terms" target="_blank" rel="noopener noreferrer">
+                    Regulamin
+                </Link>
+                {" · "}
+                <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer">
+                    Polityka prywatności
+                </Link>
+            </div>
         </div>
     )
 }

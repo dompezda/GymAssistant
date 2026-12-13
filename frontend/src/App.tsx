@@ -31,6 +31,8 @@ import RegisterPage from "./components/pages/registerPage";
 import ForgotPasswordPage from "./components/pages/forgotPasswordPage";
 import NewPasswordPage from "./components/pages/newPasswordPage";
 import ConfirmEmailPage from "./components/pages/confirmEmailPage";
+import PrivacyPolicyPage from "./components/pages/legal/privacyPolicyPage";
+import TermsPage from "./components/pages/legal/termsPage";
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -43,6 +45,8 @@ const router = createBrowserRouter(
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<NewPasswordPage/>} />
       <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
       {/* Chronione */}
       <Route element={<ProtectedRoute />}>
         <Route path="/main-menu" element={<MainMenu />} />
