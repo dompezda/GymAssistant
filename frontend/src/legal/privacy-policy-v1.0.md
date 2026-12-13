@@ -67,7 +67,7 @@ Informacje o stosowanych zabezpieczeniach i możliwość uzyskania ich kopii mo�
 
 Aplikacja korzysta z mechanizmów niezbędnych do logowania i utrzymywania sesji:
 
-- Cookie `refreshToken` — umożliwia odnowienie sesji użytkownika. Ma zabezpieczenia HttpOnly, Secure i SameSite. Czas ważności jest określony konfiguracją sesji: 7 dni od wystawienia; przy odnowieniu sesji wydawany jest nowy token. [POTWIERDŹ: brak nadpisania konfiguracji w appsettings.Production.json oraz zgodność czasu wygaśnięcia cookie z konfiguracją tokenu.]
+- Cookie `refreshToken` — umożliwia odnowienie sesji użytkownika. Ma zabezpieczenia HttpOnly, Secure i SameSite. Czas ważności jest określony konfiguracją sesji: 7 dni od wystawienia; przy odnowieniu sesji wydawany jest nowy token.
 - `localStorage` — klucze `accessToken` i `expiresAtUtc` przechowują odpowiednio token dostępu i informację o jego wygaśnięciu. Token dostępu jest ważny przez około 30 minut; aplikacja może go odnowić w ramach aktywnej sesji. Dane w localStorage pozostają do ich usunięcia lub zastąpienia przez aplikację albo przeglądarkę.
 
 Mechanizmy te służą realizacji funkcji uwierzytelnienia wyraźnie żądanych przez użytkownika. Można je usunąć za pomocą ustawień przeglądarki, a ich blokowanie może uniemożliwić logowanie lub utrzymanie sesji. Wylogowanie służy zakończeniu sesji i usunięciu jej danych z przeglądarki, gdy operacja przebiegnie poprawnie.
