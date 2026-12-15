@@ -1190,4 +1190,317 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         Assert.Equal(confirmedBody, notExistBody);
     
     }
+
+    [Fact]
+    public async Task AcceptDocuments_ShouldUpdateUserLegalDocuments_WhenRequestIsValid()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+        var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+        AuthHelper.AuthorizeClient(_client,user,tokenService);
+        Assert.Null(user.TermsAcceptedAt);
+        Assert.Null(user.PrivacyPolicyAcknowledgedAt);
+        Assert.Null(user.TermsVersion);
+        Assert.Null(user.PrivacyPolicyVersion);
+
+        var res = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+        db.ChangeTracker.Clear();
+        var userAfter = await db.Users.FirstOrDefaultAsync(x=>x.Id==user.Id);
+        Assert.NotNull(userAfter);
+        Assert.NotNull(userAfter.TermsAcceptedAt);
+        Assert.NotNull(userAfter.PrivacyPolicyAcknowledgedAt);
+        Assert.Equal(LegalDocumentVersions.Terms,userAfter.TermsVersion);
+        Assert.Equal(LegalDocumentVersions.PrivacyPolicy,userAfter.PrivacyPolicyVersion);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task AcceptDocuments_ShouldReturnBadRequest_WhenDocumentsAreNotAccepted(
+        bool termsAccepted,
+        bool privacyPolicyAcknowledged)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+        var req = new AcceptDocumentsRequest(termsAccepted,privacyPolicyAcknowledged,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+        AuthHelper.AuthorizeClient(_client,user,tokenService);
+        Assert.Null(user.TermsAcceptedAt);
+        Assert.Null(user.PrivacyPolicyAcknowledgedAt);
+        Assert.Null(user.TermsVersion);
+        Assert.Null(user.PrivacyPolicyVersion);
+
+        var res = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        Assert.Equal(HttpStatusCode.BadRequest,res.StatusCode);
+        string responseBody = await res.Content.ReadAsStringAsync();
+        Assert.Contains("Zaakceptuj dokumenty",responseBody);
+        db.ChangeTracker.Clear();
+        var userAfter = await db.Users.FirstOrDefaultAsync(x=>x.Id==user.Id);
+        Assert.NotNull(userAfter);
+        Assert.Null(userAfter.TermsAcceptedAt);
+        Assert.Null(userAfter.PrivacyPolicyAcknowledgedAt);
+        Assert.Null(userAfter.TermsVersion);
+        Assert.Null(userAfter.PrivacyPolicyVersion);
+    }
+
+    [Theory]
+    [InlineData("outdated", LegalDocumentVersions.PrivacyPolicy)]
+    [InlineData(LegalDocumentVersions.Terms, "outdated")]
+    [InlineData("outdated", "outdated")]
+    [InlineData("", LegalDocumentVersions.PrivacyPolicy)]
+    [InlineData(LegalDocumentVersions.Terms, "")]
+    [InlineData(null, LegalDocumentVersions.PrivacyPolicy)]
+    [InlineData(LegalDocumentVersions.Terms, null)]
+    [InlineData("   ", LegalDocumentVersions.PrivacyPolicy)]
+    [InlineData(LegalDocumentVersions.Terms, "   ")]
+    public async Task AcceptDocuments_ShouldReturnBadRequest_WhenDocumentVersionsAreInvalid(
+        string? termsVersion,
+        string? privacyPolicyVersion)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+        var req = new AcceptDocumentsRequest(true,true,termsVersion,privacyPolicyVersion);
+        AuthHelper.AuthorizeClient(_client,user,tokenService);
+        Assert.Null(user.TermsAcceptedAt);
+        Assert.Null(user.PrivacyPolicyAcknowledgedAt);
+        Assert.Null(user.TermsVersion);
+        Assert.Null(user.PrivacyPolicyVersion);
+
+        var res = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        Assert.Equal(HttpStatusCode.BadRequest,res.StatusCode);
+        var responseBody = await res.Content.ReadFromJsonAsync<string>();
+        Assert.Contains("Wymagane są aktualne wersje regulaminu i polityki prywatności",responseBody);
+        db.ChangeTracker.Clear();
+        var userAfter = await db.Users.FirstOrDefaultAsync(x=>x.Id==user.Id);
+        Assert.NotNull(userAfter);
+        Assert.Null(userAfter.TermsAcceptedAt);
+        Assert.Null(userAfter.PrivacyPolicyAcknowledgedAt);
+        Assert.Null(userAfter.TermsVersion);
+        Assert.Null(userAfter.PrivacyPolicyVersion);
+    }
+    [Fact]
+    public async Task AcceptDocuments_ShouldReturnUnauthorized_WhenUserIsNotAuthenticated()
+    {
+        var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+        var res = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        Assert.Equal(HttpStatusCode.Unauthorized,res.StatusCode); 
+    }
+    [Fact]
+    public async Task AcceptDocuments_ShouldPreserveAcceptanceDates_WhenDocumentsAreAlreadyAccepted()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+        var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+        AuthHelper.AuthorizeClient(_client,user,tokenService);
+        var acceptedAt = DateTime.UtcNow.AddDays(-7);
+        user.TermsAcceptedAt = acceptedAt;
+        user.PrivacyPolicyAcknowledgedAt = acceptedAt;
+        user.PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy;
+        user.TermsVersion = LegalDocumentVersions.Terms;
+        await db.SaveChangesAsync();
+        var res = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+        db.ChangeTracker.Clear();
+        var userEnd = await db.Users.FirstOrDefaultAsync(x=>x.Id==user.Id);
+        Assert.NotNull(userEnd);
+        Assert.Equal(acceptedAt,userEnd.TermsAcceptedAt);
+        Assert.Equal(acceptedAt,userEnd.PrivacyPolicyAcknowledgedAt);
+        Assert.Equal(LegalDocumentVersions.Terms,userEnd.TermsVersion);
+        Assert.Equal(LegalDocumentVersions.PrivacyPolicy, userEnd.PrivacyPolicyVersion);
+    }
+    [Theory]
+    [InlineData(true,false)]
+    [InlineData(false,true)]
+    [InlineData(true,true)]
+    public async Task AcceptDocuments_ShouldUpdateOnlyOutdatedDocument(
+        bool isTermsOutdated,
+        bool isPolicyOutdated)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+        AuthHelper.AuthorizeClient(_client,user,tokenService);
+        var acceptedAt = DateTime.UtcNow.AddDays(-7);
+        user.TermsVersion = isTermsOutdated ? "outdated" : LegalDocumentVersions.Terms;
+        user.TermsAcceptedAt = acceptedAt;
+        user.PrivacyPolicyVersion = isPolicyOutdated ?  "outdated": LegalDocumentVersions.PrivacyPolicy;
+        user.PrivacyPolicyAcknowledgedAt = acceptedAt;
+        await db.SaveChangesAsync();
+        var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+        var res = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        db.ChangeTracker.Clear();
+        var userAfter = await db.Users.FirstOrDefaultAsync(x=>x.Id == user.Id);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.NotNull(userAfter);
+        Assert.Equal(LegalDocumentVersions.Terms, userAfter.TermsVersion);
+        Assert.Equal(LegalDocumentVersions.PrivacyPolicy, userAfter.PrivacyPolicyVersion);
+        if (isTermsOutdated)
+        {
+            Assert.True(userAfter.TermsAcceptedAt > acceptedAt);
+        }
+        else
+        {
+            Assert.Equal(acceptedAt, userAfter.TermsAcceptedAt);
+        }
+
+        if (isPolicyOutdated)
+        {
+            Assert.True(userAfter.PrivacyPolicyAcknowledgedAt > acceptedAt);
+        }
+        else
+        {
+            Assert.Equal(acceptedAt, userAfter.PrivacyPolicyAcknowledgedAt);
+        }
+    }
+
+    [Theory]
+    [InlineData(DocumentAcceptanceState.AcceptedCurrentVersion, DocumentAcceptanceState.AcceptedCurrentVersion,true, true)]
+    [InlineData(DocumentAcceptanceState.NotAccepted, DocumentAcceptanceState.NotAccepted,false, false)]
+    [InlineData(DocumentAcceptanceState.AcceptedOutdatedVersion, DocumentAcceptanceState.AcceptedCurrentVersion,false, true)]
+    [InlineData(DocumentAcceptanceState.AcceptedCurrentVersion, DocumentAcceptanceState.AcceptedOutdatedVersion,true, false)]
+    [InlineData(DocumentAcceptanceState.MissingAcceptanceDate, DocumentAcceptanceState.AcceptedCurrentVersion,false, true)]
+    [InlineData(DocumentAcceptanceState.AcceptedCurrentVersion, DocumentAcceptanceState.MissingAcceptanceDate,true, false)]
+    public async Task Login_ShouldReturnCorrectLegalDocumentAcceptanceStatus(
+        DocumentAcceptanceState termsState,
+        DocumentAcceptanceState privacyPolicyState,
+        bool expectedTermsAccepted,
+        bool expectedPrivacyPolicyAcknowledged)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        SetLegalDocumentState(user,termsState,privacyPolicyState);
+        await db.SaveChangesAsync();
+        var req = new LoginRequest(user.Email,"Password123!");
+        var res = await _client.PostAsJsonAsync("/api/auth/login",req);
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(body);
+        Assert.Equal(expectedTermsAccepted,body.TermsAccepted);
+        Assert.Equal(expectedPrivacyPolicyAcknowledged,body.PrivacyPolicyAcknowledged);
+    }
+
+    [Theory]
+    [InlineData(DocumentAcceptanceState.AcceptedCurrentVersion, DocumentAcceptanceState.AcceptedCurrentVersion,true, true)]
+    [InlineData(DocumentAcceptanceState.NotAccepted, DocumentAcceptanceState.NotAccepted,false, false)]
+    [InlineData(DocumentAcceptanceState.AcceptedOutdatedVersion, DocumentAcceptanceState.AcceptedCurrentVersion,false, true)]
+    [InlineData(DocumentAcceptanceState.AcceptedCurrentVersion, DocumentAcceptanceState.AcceptedOutdatedVersion,true, false)]
+    [InlineData(DocumentAcceptanceState.MissingAcceptanceDate, DocumentAcceptanceState.AcceptedCurrentVersion,false, true)]
+    [InlineData(DocumentAcceptanceState.AcceptedCurrentVersion, DocumentAcceptanceState.MissingAcceptanceDate,true, false)]
+    public async Task Refresh_ShouldReturnCorrectLegalDocumentAcceptanceStatus(
+    DocumentAcceptanceState termsState,
+    DocumentAcceptanceState privacyPolicyState,
+    bool expectedTermsAccepted,
+    bool expectedPrivacyPolicyAcknowledged)
+    {
+        //Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        using var client = _factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                HandleCookies = false
+            });
+        var loginReq = new LoginRequest(user.Email, "Password123!");
+        var response = await client.PostAsJsonAsync("/api/auth/login", loginReq);
+        Assert.True(response.Headers.Contains("Set-Cookie"));
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        SetLegalDocumentState(user,termsState,privacyPolicyState);
+        await db.SaveChangesAsync();
+        Assert.True(response.Headers.TryGetValues(
+            "Set-Cookie", out var cookies));
+
+        var cookie = Assert.Single(
+            cookies, x => x.StartsWith("refreshToken="));
+        //Act
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post, "/api/auth/refresh");
+        request.Headers.Add("Cookie", cookie.Split(';')[0]);
+        var res = await client.SendAsync(request);
+        //Assert
+        Assert.Equal(HttpStatusCode.OK,res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(body);
+        Assert.Equal(expectedTermsAccepted,body.TermsAccepted);
+        Assert.Equal(expectedPrivacyPolicyAcknowledged,body.PrivacyPolicyAcknowledged);
+    }
+
+    private static void SetLegalDocumentState(
+        ApplicationUser user,
+        DocumentAcceptanceState termsState,
+        DocumentAcceptanceState privacyPolicyState)
+    {
+        switch(termsState)
+        {
+
+        case DocumentAcceptanceState.AcceptedCurrentVersion:
+            user.TermsVersion = LegalDocumentVersions.Terms;
+            user.TermsAcceptedAt = DateTime.UtcNow;
+            break;
+        case DocumentAcceptanceState.AcceptedOutdatedVersion:
+            user.TermsVersion = "outdated";
+            user.TermsAcceptedAt = DateTime.UtcNow;
+            break;
+        case DocumentAcceptanceState.MissingAcceptanceDate:
+            user.TermsVersion = LegalDocumentVersions.Terms;
+            user.TermsAcceptedAt = null; //dopisuje zeby było to jawne
+            break;
+        case DocumentAcceptanceState.NotAccepted: //tez zeby bylo jawne
+            user.TermsVersion = null;
+            user.TermsAcceptedAt = null;
+            break;
+        default:
+            throw new ArgumentOutOfRangeException(nameof(termsState));
+        }
+
+
+        switch(privacyPolicyState)
+        {
+        case DocumentAcceptanceState.AcceptedCurrentVersion:
+            user.PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy;
+            user.PrivacyPolicyAcknowledgedAt = DateTime.UtcNow;
+            break;
+        case DocumentAcceptanceState.AcceptedOutdatedVersion:
+            user.PrivacyPolicyVersion = "outdated";
+            user.PrivacyPolicyAcknowledgedAt = DateTime.UtcNow;
+            break;
+        case DocumentAcceptanceState.MissingAcceptanceDate:
+            user.PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy;
+            user.PrivacyPolicyAcknowledgedAt = null; //dopisuje zeby było to jawne
+            break;
+        case DocumentAcceptanceState.NotAccepted: //tez zeby bylo jawne
+            user.PrivacyPolicyVersion = null;
+            user.PrivacyPolicyAcknowledgedAt = null;
+            break;
+        default:
+            throw new ArgumentOutOfRangeException(nameof(privacyPolicyState));
+        }
+    }
+
+
+    public enum DocumentAcceptanceState
+    {
+        NotAccepted,
+        AcceptedCurrentVersion,
+        AcceptedOutdatedVersion,
+        MissingAcceptanceDate
+    }
 }

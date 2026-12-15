@@ -80,6 +80,7 @@ public static class AuthEndpoints
                         statusCode: StatusCodes.Status403Forbidden);
                 }
 
+
                 currentStep = "RefreshTokenGeneration";
                 operationStopwatch.Restart();
 
@@ -132,9 +133,16 @@ public static class AuthEndpoints
 
                 currentStep = "Completed";
 
+                bool termsAccepted = user.TermsAcceptedAt != null 
+                    && LegalDocumentVersions.Terms == user.TermsVersion;
+
+                bool privacyPolicyAcknowledged = user.PrivacyPolicyAcknowledgedAt != null 
+                    && LegalDocumentVersions.PrivacyPolicy == user.PrivacyPolicyVersion;
                 return Results.Ok(new LoginResponse(
                     accessToken.AccessToken,
-                    accessToken.ExpiresAtUtc));
+                    accessToken.ExpiresAtUtc,
+                    termsAccepted,
+                    privacyPolicyAcknowledged));
             }
             finally
             {
@@ -210,6 +218,7 @@ public static class AuthEndpoints
                     new { code = "EmailNotConfirmed" },
                     statusCode: StatusCodes.Status403Forbidden);
             }
+
             storedToken.RevokedAtUtc = now;
             var newRefreshToken = refreshTokenService.GenerateRefreshToken();
             var refreshTokenExpires = now.AddDays(refreshTokenOptions.Value.LifetimeDays);
@@ -232,8 +241,18 @@ public static class AuthEndpoints
                 Expires = refreshTokenExpires
             });
 
+
+            bool termsAccepted = user.TermsAcceptedAt != null 
+                && LegalDocumentVersions.Terms == user.TermsVersion;
+
+            bool privacyPolicyAcknowledged = user.PrivacyPolicyAcknowledgedAt != null 
+                && LegalDocumentVersions.PrivacyPolicy == user.PrivacyPolicyVersion;
             var accessToken = accessTokenService.CreateToken(user);
-            return Results.Ok(new LoginResponse(accessToken.AccessToken, accessToken.ExpiresAtUtc));
+            return Results.Ok(new LoginResponse(
+                accessToken.AccessToken,
+                accessToken.ExpiresAtUtc,
+                termsAccepted,
+                privacyPolicyAcknowledged));
             });
 
 
@@ -371,6 +390,43 @@ public static class AuthEndpoints
             return Results.Ok("Wysłano powiadomienie email z linkiem aktywacyjnym, jeśli konto istnieje i nie zostało jeszcze aktywowane.");        
         });
 
+        group.MapPost("/accept-documents",async (
+            AcceptDocumentsRequest request,
+            AppDbContext db,
+            ICurrentUser currentUser
+        )=>
+        {
+            if(string.IsNullOrWhiteSpace(request.PrivacyPolicyVersion) 
+            || string.IsNullOrWhiteSpace(request.TermsVersion)
+            || request.PrivacyPolicyVersion!=LegalDocumentVersions.PrivacyPolicy || request.TermsVersion!=LegalDocumentVersions.Terms)
+                return Results.BadRequest("Wymagane są aktualne wersje regulaminu i polityki prywatności");
+
+            if(!request.TermsAccepted || !request.PrivacyPolicyAcknowledged)
+                return Results.BadRequest("Zaakceptuj dokumenty");
+            
+            var user =await db.Users.FirstOrDefaultAsync(x=>x.Id==currentUser.UserId);
+            if(user == null)
+            {
+                return Results.BadRequest("Użytkownik nie istnieje lub nie spełnia wymagań akceptacji");
+            }
+            var acceptedAt = DateTime.UtcNow;
+
+            if (user.TermsVersion != request.TermsVersion 
+                || user.TermsAcceptedAt == null)
+            {
+                user.TermsAcceptedAt = acceptedAt;
+                user.TermsVersion = LegalDocumentVersions.Terms;
+            }
+            if(user.PrivacyPolicyVersion != request.PrivacyPolicyVersion
+                || user.PrivacyPolicyAcknowledgedAt == null)
+            {
+                user.PrivacyPolicyAcknowledgedAt = acceptedAt;
+                user.PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy;                
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok();
+        }).RequireAuthorization();
+
         group.MapPost("/confirm-email", async (
             ConfirmEmailRequest request,
             UserManager<ApplicationUser> userManager,
@@ -419,6 +475,7 @@ public static class AuthEndpoints
     })
 
 
+
     
     .RequireAuthorization();
     }
@@ -455,6 +512,13 @@ public record RegisterRequest
     string TermsVersion,
     string PrivacyPolicyVersion
 );
+
+public record AcceptDocumentsRequest(
+    bool TermsAccepted,
+    bool PrivacyPolicyAcknowledged,
+    string? TermsVersion,
+    string? PrivacyPolicyVersion
+);
 public record AuthMeResponse(
     Guid Id,
     string Email
@@ -466,5 +530,7 @@ public record LoginRequest(
 );
 public record LoginResponse(
     string AccessToken,
-    DateTime ExpiresAtUtc
+    DateTime ExpiresAtUtc,
+    bool TermsAccepted,
+    bool PrivacyPolicyAcknowledged
 );
