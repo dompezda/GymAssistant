@@ -17,7 +17,6 @@ export default function LoginPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const state = location.state as { info?: string } | null;
-  
     const [canResendActivation , setCanResendActivation] = useState<boolean>(false);
     const apiUrl = getApiUrl();
     const [info, setInfo] = useState(state?.info ?? "");
@@ -67,8 +66,18 @@ export default function LoginPage() {
     setError("");
     setInfo("");
         try {
-            await login(email, password);
-            navigate("/main-menu");
+            const res = await login(email, password) ;
+            if(!res.privacyPolicyAcknowledged || !res.termsAccepted)
+            {
+                navigate("/documents-acceptance", {
+                    state: {
+                        termsAccepted: res.termsAccepted,
+                        privacyPolicyAcknowledged: res.privacyPolicyAcknowledged
+                    },
+                });
+            }  
+            else
+                navigate("/main-menu");
         } catch (err) {
             if (err instanceof TypeError) {
                 setError("Nie udało się połączyć z serwerem. Spróbuj ponownie.");

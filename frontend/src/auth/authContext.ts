@@ -19,9 +19,14 @@ export type AuthError = {
 export type AuthContextValue = {
     status: AuthStatus;
     user: AuthUser | null;
-    login: (email: string, password: string) => Promise<void>;
+    login: (email: string, password: string) => Promise<LoginResult>;
     logout: () => Promise<void>;
     errorMessage : string | null
+};
+
+export type LoginResult = {
+    termsAccepted: boolean;
+    privacyPolicyAcknowledged: boolean;
 };
 
 export const AuthContext = createContext<AuthContextValue | undefined>(

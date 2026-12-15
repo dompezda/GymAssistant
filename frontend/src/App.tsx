@@ -33,6 +33,7 @@ import NewPasswordPage from "./components/pages/newPasswordPage";
 import ConfirmEmailPage from "./components/pages/confirmEmailPage";
 import PrivacyPolicyPage from "./components/pages/legal/privacyPolicyPage";
 import TermsPage from "./components/pages/legal/termsPage";
+import DocumentsAcceptancePage from "./components/pages/documentsAcceptancePage";
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -51,6 +52,7 @@ const router = createBrowserRouter(
       <Route element={<ProtectedRoute />}>
         <Route path="/main-menu" element={<MainMenu />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/documents-acceptance" element={<DocumentsAcceptancePage />}/>
         <Route path="/exercises" element={<ExercisesPage />} />
         <Route path="/exercises/:id/history" element={<ExerciseHistory/>}/>
         {/* <Route path="/exercises/create" element={<CreateExercisePage />} /> */}

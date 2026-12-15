@@ -5,6 +5,7 @@ import {
     type AuthError,
     type AuthStatus,
     type AuthUser,
+    type LoginResult,
 } from "./authContext";
 import { fetchApi } from "../api/fetchApi";
 import { getApiUrl } from "../config/apiConfig";
@@ -12,6 +13,9 @@ import { getApiUrl } from "../config/apiConfig";
 type LoginResponse = {
     accessToken: string;
     expiresAtUtc: string;
+    termsAccepted: boolean;
+    privacyPolicyAcknowledged :boolean
+
 };
 type AuthProviderProps = {
     children: ReactNode;
@@ -53,7 +57,7 @@ useEffect(() => {
         }
     }
 
-    async function login(email: string, password: string):Promise<void> {
+    async function login(email: string, password: string): Promise<LoginResult> {
     try {
     const response = await fetch(`${apiUrl}/api/auth/login`, {
         method: "POST",
@@ -103,6 +107,12 @@ useEffect(() => {
     const userData: AuthUser = await authMeRequest.json();
     setUser(userData);
     setStatus("authenticated");
+    const loginResult : LoginResult = 
+    {
+        termsAccepted:data.termsAccepted,
+        privacyPolicyAcknowledged:data.privacyPolicyAcknowledged
+    };
+    return loginResult;
 }
 catch(err) {
     setStatus("unauthenticated");
