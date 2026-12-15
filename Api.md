@@ -47,7 +47,7 @@ The frontend uses `fetchApi` for protected domain requests so bearer-token attac
 
 | Method | Endpoint | Authorization | Description |
 | ------ | -------- | ------------- | ----------- |
-| POST | `/api/auth/register` | Public | Creates a new Identity user using email/password validation and the configured password policy |
+| POST | `/api/auth/register` | Public | Creates a new Identity user after validating credentials and current legal-document acknowledgements |
 | POST | `/api/auth/login` | Public | Authenticates a user, returns a JWT access token and creates the refresh-token cookie |
 | POST | `/api/auth/refresh` | Refresh cookie | Validates and rotates the refresh token, then returns a new JWT access token |
 | POST | `/api/auth/logout` | Refresh cookie optional | Revokes the active refresh token when present and deletes the refresh cookie |
@@ -88,9 +88,15 @@ Creates a new ASP.NET Core Identity user. A valid access JWT is not required.
 ```json
 {
   "email": "user@example.com",
-  "password": "Example123!"
+  "password": "Example123!",
+  "termsAccepted": true,
+  "privacyPolicyAcknowledged": true,
+  "termsVersion": "1.0",
+  "privacyPolicyVersion": "1.0"
 }
 ```
+
+Both acknowledgement flags must be true and both version strings must match the backend `LegalDocumentVersions` constants (currently 1.0). The server rejects missing/false flags or non-current versions before creating an account. It stores both dates from the same UTC server timestamp and both version strings from server constants; the client cannot supply acceptance dates. Privacy-policy acknowledgement is not consent. Legacy accounts retain NULL acceptance fields.
 
 The backend creates the Identity user with:
 
@@ -118,9 +124,9 @@ When the same email already exists, Identity can produce both username and email
 ### Responses
 
 - `200 OK` — the user was created successfully.
-- `400 Bad Request` — email/password is missing or Identity validation fails, for example because the email is invalid/already used or the password does not satisfy the configured policy.
+- `400 Bad Request` — missing email/password, missing/false legal acknowledgements, incorrect document versions, or failed Identity validation (e.g. email already used or weak password). Explicit endpoint validation returns arrays of strings.
 
-The frontend registration page also checks that password and confirmation match before sending the request. After `200 OK`, it navigates to login with an email-confirmation notice; registration sends an activation link. The registration endpoint itself does not issue JWT or refresh tokens.
+The frontend registration page also checks matching passwords and both legal checkboxes before sending the request. Public documents are available at `/terms` and `/privacy-policy` on the frontend. After `200 OK`, it navigates to login with an email-confirmation notice; registration sends an activation link. The registration endpoint itself does not issue JWT or refresh tokens.
 
 ---
 

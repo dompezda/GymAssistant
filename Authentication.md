@@ -35,7 +35,7 @@ Password reset and email confirmation are implemented; production happy paths we
 
 `POST /api/auth/register` is public and creates a new `ApplicationUser` through ASP.NET Core Identity.
 
-The request contains email and password only. The backend creates the Identity user with:
+Since 13 December 2026 (`f4ed4e2`), the registration request contains `email`, `password`, `termsAccepted`, `privacyPolicyAcknowledged`, `termsVersion` and `privacyPolicyVersion`. Both booleans must be true and both versions must match the server constants in `LegalDocumentVersions` (currently `1.0`). Otherwise the endpoint returns 400 with a string-array validation message before account creation. The backend creates the Identity user with:
 
 ```txt
 UserName = request.Email
@@ -44,7 +44,9 @@ Email = request.Email
 
 The current application therefore treats email as the user-facing login identifier while Identity `UserName` is used only as the matching technical username value.
 
-Since `b0afefb` (11 December 2026), `ApplicationUser.CreatedAt` is a nullable `DateTime` initialized with `DateTime.UtcNow` in the application. The SQL Server migration adds `AspNetUsers.CreatedAt` as nullable `datetime2` without a database default or backfill; pre-existing accounts retain NULL (unknown registration date). No registration request contract change. Owner verified the new-account timestamp and legacy NULL values on production on 12 December; targeted regression coverage remains open.
+Since `b0afefb` (11 December 2026), `ApplicationUser.CreatedAt` is a nullable `DateTime` initialized with `DateTime.UtcNow` in the application. The SQL Server migration adds `AspNetUsers.CreatedAt` as nullable `datetime2` without a database default or backfill; pre-existing accounts retain NULL (unknown registration date). That timestamp change did not alter the registration contract. Owner verified the new-account timestamp and legacy NULL values on production on 12 December; targeted regression coverage remains open.
+
+Legal-document acceptance also stores `TermsAcceptedAt` and `PrivacyPolicyAcknowledgedAt` using the same server UTC timestamp, and `TermsVersion`/`PrivacyPolicyVersion` using server constants. The migration adds nullable `datetime2` and `nvarchar(32)` fields; legacy accounts retain NULL. Acknowledgement of the privacy policy is not consent to processing. Existing-user acceptance and future version-change handling remain open.
 
 Identity configuration currently requires:
 
@@ -64,7 +66,8 @@ Registration flow:
 ```txt
 POST /api/auth/register
     -> reject missing email/password
-    -> create ApplicationUser with UserName = Email
+    -> require both legal acknowledgements and exact current versions
+    -> create ApplicationUser with UserName = Email and server-side legal audit fields
     -> UserManager.CreateAsync validates email, uniqueness and password policy
     -> success: generate confirmation token, send activation email, return 200 OK
     -> failure: return Identity validation descriptions
@@ -72,7 +75,7 @@ POST /api/auth/register
 
 Because the same value is stored as both `UserName` and `Email`, a duplicate account can produce both `DuplicateUserName` and `DuplicateEmail` inside Identity. The endpoint filters the technical `DuplicateUserName` result and exposes the email-related error instead.
 
-The frontend `/register` page validates that all fields are present and that password/confirmation match before sending the request. Identity validation errors returned by the backend are displayed to the user.
+The frontend `/register` page validates that all fields are present, that password/confirmation match and that both legal checkboxes are selected before sending the request. The public `/terms` and `/privacy-policy` pages render versioned Markdown; the frontend submits matching version constants. Backend validation remains authoritative. Identity validation errors returned by the backend are displayed to the user.
 
 After successful registration, the frontend directs the user to login with a registration/activation notice rather than automatically signing in. The registration endpoint itself does not create JWT or refresh tokens; token creation remains centralized in the normal login flow.
 
@@ -99,6 +102,8 @@ Successful password reset revokes all non-revoked refresh tokens belonging to th
 - `POST /api/auth/resend-confirmation-email` sends a new token only for an existing unconfirmed account and returns the same normal response for other emails.
 - Login checks credentials before requiring confirmation; refresh also checks confirmation. Unconfirmed accounts receive HTTP 403 with code `EmailNotConfirmed` in these cases. Registration does not issue access/refresh tokens.
 - Public confirmation route and production delivery/activation were verified by the owner. On 9 December `4d5f442` added `EmailConfirmationTokenProvider<TUser>` with `EmailConfirmationTokenProviderOptions` (24 hours), registered under `EmailConfirmationTokenProvider`; Data Protection name is `EmailConfirmationTokenProviderGA`. Password reset retains default provider/options. Tests cover confirmation validity/expiry/idempotency/concurrent requests, resend behavior, login/refresh gating and provider independence. Owner reports 141/141 local tests; CI succeeded. Account creation timestamp, frontend error-body handling, post-deployment checks and existing-session transition remain open. Previously issued confirmation links cannot be validated by the new provider; users must request a new link.
+
+On 13 December `EmailConfirmation_ShouldHandleConcurrentRequests` intermittently returned HTTP 500 for one of two concurrent requests in CI (148/149 passed initially); rerun succeeded. Exact exception/root cause is not established; investigate test-provider versus application concurrency, capture diagnostics and add reproducible coverage rather than weakening assertions.
 
 ## Data Protection
 
@@ -304,6 +309,8 @@ Current exercise integration coverage verifies unauthenticated access, two-user 
 Workout-template integration coverage verifies ownership on create, required title/exercises, positive planned-set validation, rejection of another user's private exercise, support for system exercises, duplicate-exercise rejection, exercise-order normalization, user-isolated template listing and `404 Not Found` for another user's template.
 
 Authenticated domain tests deliberately create Identity users and issue real access JWTs through `IAccessTokenService` instead of depending on the login endpoint. Authentication endpoint integration coverage now includes register/login and forgot/reset-password cases in `AuthEndpointsTests` with a `FakeEmailSender`; refresh/logout coverage and selected negative cases remain outstanding.
+
+On 13 December eight legal-registration cases were added covering missing acknowledgements/fields, invalid document versions, and successful persistence of server-side dates/versions and activation email. Owner reports 149/149 local tests. CI initially failed at 148/149 on the existing concurrent-confirmation case and later succeeded; both Azure deployments succeeded. Full production registration acceptance remains open.
 
 The current `IClassFixture<GymAssistantWebApplicationFactory>` setup keeps the SQLite database alive across tests using the same factory. As the suite grows, test-data reset/isolation must be made explicit so tests do not become order-dependent or leak state into one another.
 
