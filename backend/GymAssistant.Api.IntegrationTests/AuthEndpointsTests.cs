@@ -1419,7 +1419,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
             {
                 HandleCookies = false
             });
-        var loginReq = new LoginRequest(user.Email, "Password123!");
+        var loginReq = new LoginRequest(user.Email!, "Password123!");
         var response = await client.PostAsJsonAsync("/api/auth/login", loginReq);
         Assert.True(response.Headers.Contains("Set-Cookie"));
         Assert.Equal(HttpStatusCode.OK,response.StatusCode);

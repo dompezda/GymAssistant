@@ -85,6 +85,40 @@ public static class ExercisesEndpoints {
       ));
     });
 
+    group.MapGet("/{exerciseId:guid}/lastTraining",async(
+      Guid exerciseId,
+      AppDbContext db,
+      ICurrentUser currentUser
+    )=> {
+      if(exerciseId == Guid.Empty)
+        return Results.BadRequest("Id ćwiczenia nie może być puste.");
+
+      var exerciseExists = await db.Exercises.AnyAsync(x=>x.Id==exerciseId && (x.OwnerUserId == currentUser.UserId || x.IsSystem));
+      if(!exerciseExists)
+        return Results.NotFound("Nie znaleziono ćwiczenia");
+
+      var result = await db.WorkoutSessionExercises
+         .Where(se=>se.WorkoutSession.UserId == currentUser.UserId 
+          && se.WorkoutSession.DiscardedAt == null
+          && se.WorkoutSession.FinishedAt !=null
+          && se.ExerciseId==exerciseId)
+        .OrderByDescending(se=>se.WorkoutSession.StartedAt)
+        .ThenByDescending(se => se.Id)
+        .Select(se=>
+        new LastTrainingResponse
+        (
+          se.WorkoutSession.StartedAt,
+          se.Sets
+          .OrderBy(set => set.SetNumber)
+          .Select(set=>new WorkoutSet(set.Id,set.Reps,set.Weight,set.SetNumber))
+          .ToArray()
+        )).FirstOrDefaultAsync();   
+ 
+      if(result == null)
+        return Results.Ok(new LastTrainingResponse(null,[]));
+      return Results.Ok(result);
+    });
+
     group.MapPatch("/{exerciseId:guid}", async (
        Guid exerciseId,
        EditExerciseRequest request,
@@ -174,6 +208,11 @@ public static class ExercisesEndpoints {
     });
   }
 }
+
+public record LastTrainingResponse(
+  DateTime? StartedAt,
+  WorkoutSet[] Sets
+);
 
 public record ExerciseHistoryResponse(
   string Name,

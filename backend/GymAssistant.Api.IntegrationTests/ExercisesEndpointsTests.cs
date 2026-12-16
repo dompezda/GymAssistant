@@ -593,5 +593,431 @@ public class ExercisesEndpointsTests
         Assert.Equal(workout3.Id, returnedWorkout.Id);
     }
 
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnEmptyHistory_WhenOnlyActiveWorkoutExists()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
 
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var exercise = await ExerciseHelper.CreateSystemExerciseAsync(db);
+
+        var session = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        session.FinishedAt = null;
+        session.DiscardedAt = null;
+        await db.SaveChangesAsync();
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.Null(result.StartedAt);
+        Assert.NotNull(result.Sets);
+        Assert.Empty(result.Sets);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnLastTraining_WhenThereIsMoreThanOne()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var exercise = await ExerciseHelper.CreateSystemExerciseAsync(db);
+
+        var now = DateTime.UtcNow;
+
+        var olderSession = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        olderSession.StartedAt = now.AddDays(-5);
+        olderSession.FinishedAt = olderSession.StartedAt.AddHours(1);
+
+        var latestSession = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        latestSession.StartedAt = now.AddDays(-1);
+        latestSession.FinishedAt = latestSession.StartedAt.AddHours(1);
+
+        var activeSession = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        activeSession.StartedAt = now;
+        activeSession.FinishedAt = null;
+
+        await db.SaveChangesAsync();
+
+        var expectedSetIds = latestSession.Exercises
+            .Single().Sets
+            .OrderBy(set => set.SetNumber)
+            .Select(set => set.Id)
+            .ToArray();
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.Equal(latestSession.StartedAt, result.StartedAt);
+        Assert.NotNull(result.Sets);
+
+        var actualSetIds = result.Sets
+            .Select(set => set.Id)
+            .ToArray();
+
+        Assert.Equal(expectedSetIds, actualSetIds);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnNotFound_WhenExerciseDoesNotExist()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{Guid.NewGuid()}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldNotReturnOtherUsersHistory()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var exercise = await ExerciseHelper.CreateSystemExerciseAsync(db);
+
+        var user1 = await UserHelper.CreateUserAsync(userManager);
+        var user2 = await UserHelper.CreateUserAsync(userManager);
+
+        var now = DateTime.UtcNow;
+
+        var session1 = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user1, null, [exercise]);
+
+        session1.StartedAt = now.AddDays(-1);
+        session1.FinishedAt = session1.StartedAt.AddHours(1);
+
+        var session2 = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user2, null, [exercise]);
+
+        session2.StartedAt = now;
+        session2.FinishedAt = null;
+
+        await db.SaveChangesAsync();
+
+        AuthHelper.AuthorizeClient(_client, user2,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.Null(result.StartedAt);
+        Assert.NotNull(result.Sets);
+        Assert.Empty(result.Sets);
+    }
+    [Theory]
+    [InlineData(80d, 12)]
+    [InlineData(12.5d, 8)]
+    [InlineData(0d, 10)]
+    [InlineData(20d, 0)]
+    [InlineData(0d, 0)]
+    [InlineData(null, 10)]
+    [InlineData(20d, null)]
+    [InlineData(null, null)]
+public async Task GetLastTraining_ShouldReturnCorrectSetValues(
+        double? weight,
+        int? reps)
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var exercise = await ExerciseHelper.CreateSystemExerciseAsync(db);
+
+        var session = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        var set = session.Exercises.Single().Sets
+            .Single(x => x.SetNumber == 1);
+
+        set.Weight = (decimal?)weight;
+        set.Reps = reps;
+
+        session.StartedAt = DateTime.UtcNow.AddDays(-1);
+        session.FinishedAt = session.StartedAt.AddHours(1);
+
+        await db.SaveChangesAsync();
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.NotNull(result.Sets);
+        Assert.Equal(2, result.Sets.Length);
+
+        var returnedSet = Assert.Single(
+            result.Sets.Where(x => x.Id == set.Id));
+
+        Assert.Equal((decimal?)weight, returnedSet.Weight);
+        Assert.Equal(reps, returnedSet.Reps);
+        Assert.Equal(set.SetNumber, returnedSet.SetNumber);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnNotFound_WhenExerciseBelongsToOtherUser()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user1 = await UserHelper.CreateUserAsync(userManager);
+        var user2 = await UserHelper.CreateUserAsync(userManager);
+
+        var exercise1 = await ExerciseHelper.CreateUserExerciseAsync(db, user1);
+        var exercise2 = await ExerciseHelper.CreateUserExerciseAsync(db, user2);
+
+        var session = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user1, null, [exercise1]);
+
+        session.StartedAt = DateTime.UtcNow.AddDays(-1);
+        session.FinishedAt = session.StartedAt.AddHours(1);
+
+        await db.SaveChangesAsync();
+
+        AuthHelper.AuthorizeClient(_client, user2,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise1.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnEmptyHistory_WhenWorkoutIsDiscarded()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var exercise = await ExerciseHelper.CreateSystemExerciseAsync(db);
+
+        var session = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        session.StartedAt = DateTime.UtcNow.AddDays(-1);
+        session.FinishedAt = null;
+        session.DiscardedAt = session.StartedAt.AddHours(1);
+
+        await db.SaveChangesAsync();
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.Null(result.StartedAt);
+        Assert.NotNull(result.Sets);
+        Assert.Empty(result.Sets);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnSetsOnlyForRequestedExercise()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+
+        var exercise1 = await ExerciseHelper.CreateSystemExerciseAsync(db);
+        var exercise2 = await ExerciseHelper.CreateSystemExerciseAsync(db);
+
+        var session = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise1, exercise2]);
+
+        session.StartedAt = DateTime.UtcNow.AddDays(-1);
+        session.FinishedAt = session.StartedAt.AddHours(1);
+
+        await db.SaveChangesAsync();
+
+        var expectedSetIds = session.Exercises
+            .Single(x => x.ExerciseId == exercise1.Id)
+            .Sets
+            .OrderBy(x => x.SetNumber)
+            .Select(x => x.Id)
+            .ToArray();
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise1.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.NotNull(result.Sets);
+
+        Assert.Equal(expectedSetIds,
+            result.Sets.Select(x => x.Id).ToArray());
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnHistory_WhenExerciseBelongsToCurrentUser()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+        var exercise = await ExerciseHelper.CreateUserExerciseAsync(db, user);
+
+        var session = await WorkoutSessionHelper.CreateWorkoutSessionAsync(
+            db, user, null, [exercise]);
+
+        session.StartedAt = DateTime.UtcNow.AddDays(-1);
+        session.FinishedAt = session.StartedAt.AddHours(1);
+
+        await db.SaveChangesAsync();
+
+        var expectedSetIds = session.Exercises.Single()
+            .Sets
+            .OrderBy(x => x.SetNumber)
+            .Select(x => x.Id)
+            .ToArray();
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{exercise.Id}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<LastTrainingResponse>();
+
+        Assert.NotNull(result);
+        Assert.Equal(session.StartedAt, result.StartedAt);
+        Assert.NotNull(result.Sets);
+
+        Assert.Equal(expectedSetIds,
+            result.Sets.Select(x => x.Id).ToArray());
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnUnauthorized_WhenUserIsNotAuthenticated()
+    {
+        // Arrange
+        using var client = _factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync(
+            $"/api/exercises/{Guid.NewGuid()}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+    [Fact]
+    public async Task GetLastTraining_ShouldReturnBadRequest_WhenExerciseIdIsEmpty()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var user = await UserHelper.CreateUserAsync(userManager);
+
+        AuthHelper.AuthorizeClient(_client, user,
+            scope.ServiceProvider.GetRequiredService<IAccessTokenService>());
+
+        // Act
+        var response = await _client.GetAsync(
+            $"/api/exercises/{Guid.Empty}/lastTraining");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }
