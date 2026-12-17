@@ -4,8 +4,8 @@ Updated: 17 December 2026 (audit planning; implementation baseline below remains
 
 | Priority | Open tasks |
 | --- | ---: |
-| P0 | 18 |
-| P1 | 28 |
+| P0 | 17 |
+| P1 | 29 |
 | P2 | 54 |
 | P3 | 31 |
 | Total | 131 |
@@ -14,7 +14,7 @@ Completed: 7 of 138 tracked tasks (P0-01, P0-02, P0-03, P0-12, P0-17, P1-11, P1-
 
 ## Near-term order
 
-**17 December stabilization override:** Audit of `27eb69e` reports 4 P0, 9 P1, 7 P2 and 1 P3 findings; 197/197 CI tests reported. Findings are not independently reproduced here. No broader promotion until confirmed blockers and existing gates are resolved. First finish the independent lastTraining backend push and P1-30 finish confirmation if ready; then P1-25 (promoted P0), P0-15, P0-19, P1-05 (promoted P0), P0-20, followed by remaining concurrency, abuse and operational work. Defer new features including lastTraining UI. Audit IDs are separate from backlog IDs; existing tasks reused where possible. P2-08 is promoted to P1. Prior order below remains context for outstanding work.
+**17 December stabilization override:** Audit of `27eb69e` reports 4 P0, 9 P1, 7 P2 and 1 P3 findings; 197/197 CI tests reported. Findings are not independently reproduced here. No broader promotion until confirmed blockers and existing gates are resolved. First finish the independent lastTraining backend push and P1-30 finish confirmation if ready; then P1-25 (promoted P0), P0-15, P0-19, P1-05 (promoted P0), P0-20 (demoted to P1; not a release blocker), followed by remaining concurrency, abuse and operational work. Defer new features including lastTraining UI. Audit IDs are separate from backlog IDs; existing tasks reused where possible. P2-08 is promoted to P1. Prior order below remains context for outstanding work.
 
 Finish acceptance of P0-18 (template edit after failed GET); monitor P1-12 (promoted to P0; stable ID retained) and investigate slow refresh; next P0-05 → P0-04 → P0-06 → P0-07; finish P0-08 with provider-compatible redeploy verification. Investigate P1-31 early; promote to P0 if application-induced data corruption/loss is confirmed. Resolve P1-29/30 as appropriate before beta; then remaining P0 and closed beta (P1-28). The live application already has real early-access users (owner and family member, owner report); resolve critical findings before expanding access or promotion. Prioritize P2-16 model design and migration safety before expanding the user base; implementation scope remains to be agreed.
 
@@ -43,7 +43,6 @@ Finish acceptance of P0-18 (template edit after failed GET); monitor P1-12 (prom
 
 - [ ] **P0-19** [Auth/Frontend] Audit 01: bind requests and retries to the initiating identity; synchronize tabs and invalidate stale forms on account change. Test account switch before save and during 401 refresh.
 
-- [ ] **P0-20** [Workout] Audit 04: prevent lost updates of sets using aggregate concurrency version, client version contract and atomic parent update; reject stale writes (409 or 412), preserve data and provide conflict UX. Test sequential stale clients and simultaneous writes.
 
 ## P1 — High / production stability
 
@@ -80,6 +79,8 @@ Finish acceptance of P0-18 (template edit after failed GET); monitor P1-12 (prom
 - [ ] **P1-31** [Workout/QA] Verify set-value persistence: owner observed third pull-up set as 8 rather than intended 10 reps on 8 December; input error suspected but unconfirmed. Compare input, outgoing PATCH, response, persisted data and history across navigation/finish; add regression tests if reproduced. Promote to P0 if data corruption/loss is caused by the app.
 
 - [ ] **P1-32** [Templates] Audit 09: verify concurrent edits, prevent duplicate exercises and lost updates with appropriate constraints/versioning.
+
+- [ ] **P0-20** [Workout; demoted to P1 on 17 December] Audit 04: prevent lost updates of sets using aggregate concurrency version, client version contract and atomic parent update; reject stale writes (409 or 412), preserve data and provide conflict UX. Test sequential stale clients and simultaneous writes. Risk assessment: low likelihood in current single-device active-workout usage, serious per-workout impact; not a standalone public-release blocker. Retain regression and portfolio scope.
 
 ## P2 — Normal / product improvements
 
