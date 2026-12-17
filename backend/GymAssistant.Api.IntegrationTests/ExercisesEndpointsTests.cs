@@ -7,6 +7,7 @@ using GymAssistant.Api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+[Collection("DbCollection")]
 public class ExercisesEndpointsTests
     : IClassFixture<GymAssistantWebApplicationFactory>
 {

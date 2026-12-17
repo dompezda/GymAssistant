@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-
+[Collection("DbCollection")]
 public class DataProtectionTests : IClassFixture<GymAssistantWebApplicationFactory>
 {
     

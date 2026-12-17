@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-
+[Collection("DbCollection")]
 public class ExceptionHandlingTests: IClassFixture<GymAssistantWebApplicationFactory>
 {
 

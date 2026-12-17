@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
 using Microsoft.VisualBasic;
-
+[Collection("DbCollection")]
 public class AuthEndpointsTests : IClassFixture<GymAssistantWebApplicationFactory>
 {
     private readonly HttpClient _client;

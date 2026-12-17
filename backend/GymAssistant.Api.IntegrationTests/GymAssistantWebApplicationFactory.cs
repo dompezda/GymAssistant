@@ -4,20 +4,40 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Data.SqlClient;
 public class GymAssistantWebApplicationFactory : WebApplicationFactory<Program>
 {
 
-    private readonly SqliteConnection _sqliteConnection;
-    public GymAssistantWebApplicationFactory()
+    private readonly string _connectionString;
+    public GymAssistantWebApplicationFactory(SqlServerFixture fixture)
     {
-        _sqliteConnection = new SqliteConnection("Data Source=:memory:");
-        _sqliteConnection.Open();
+        var builder = new SqlConnectionStringBuilder(fixture.ConnectionString);
+
+        builder.InitialCatalog = $"GymAssistant_Test_{Guid.NewGuid():N}";
+
+        _connectionString = builder.ConnectionString;
     }
+
+    // protected override void Dispose(bool disposing)
+    // {
+    //     try
+    //     {
+    //         if (disposing)
+    //         {
+    //             using var scope = Services.CreateScope();
+    //             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    //             db.Database.EnsureDeleted();
+    //         }
+    //     }
+    //     finally
+    //     {
+    //         base.Dispose(disposing);
+    //     }
+    // }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -40,7 +60,7 @@ public class GymAssistantWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppDbContext>(options =>
             {
-                options.UseSqlite(_sqliteConnection);
+                options.UseSqlServer(this._connectionString);
             });
             
         });
@@ -65,7 +85,7 @@ public class GymAssistantWebApplicationFactory : WebApplicationFactory<Program>
         var dbContext = scope.ServiceProvider
             .GetRequiredService<AppDbContext>();
 
-        dbContext.Database.EnsureCreated();
+        dbContext.Database.Migrate();
         return host;
     }
 }
