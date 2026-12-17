@@ -174,8 +174,10 @@ if (!session) {
   }
 
   async function finishSession() {
-
     if (isSavingRef.current) return;
+    if (!window.confirm("Czy na pewno chcesz zakończyć trening?")) {
+        return;
+    }
     setErrorMessage(null);
     isSavingRef.current = true;
     setIsSaving(true);
