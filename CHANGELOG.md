@@ -1,5 +1,24 @@
 # GymAssistant — historical development notes
 
+## 19 December 2026
+
+- `301fe07`: previous workout history in active exercise view, collapsible ordered sets, per-exercise cache, stale-response protection and shared Polish date formatter. Owner reports demo/build success and successful deployment; real workout acceptance pending.
+- `2875e5d`: remove free-text notes from template create/edit/read contracts, session list response and React UI; adjust existing tests. Database schema unchanged. CI and both Azure deployments succeeded; owner verified creating a template on production without notes. Existing data cleanup, backup/legal review and regression tests remain P0-21.
+- Add P2-56 consistent Back navigation and P3-32 conditional notes restoration. Close P2-12; P2-22 remains pending production workout acceptance.
+
+## 17 December 2026
+
+- `5e0d94b`: workout finish confirmation; remaining removal confirmation acceptance tracked in P1-30.
+- `bd9d409`: migrate integration suite from SQLite to SQL Server using Testcontainers; remaining migration acceptance tracked in P1-25.
+
+## 16 December 2026
+
+- `27eb69e`: lastTraining endpoint with integration coverage for ownership, completed/non-discarded history and empty result; owner reports 197/197 tests.
+
+## 15 December 2026
+
+- `dbd9e73`, `1e35f8d`: existing-user legal document acceptance frontend flow, authenticated endpoint, login/refresh status flags and integration coverage. Owner reports production flow verified after deployment fix. Domain API enforcement remains open.
+
 ## 13 December 2026
 
 - `f4ed4e2`: require both legal-document acknowledgements and exact v1.0 versions in registration; persist server-generated UTC dates and version strings in four nullable user columns. Eight new integration cases; owner reports 149/149 locally.
