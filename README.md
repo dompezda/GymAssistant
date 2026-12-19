@@ -4,7 +4,7 @@
 
 GymAssistant helps users organize exercises, prepare workout templates, track sets during a training session, and review completed workouts. It is a personal portfolio project and is actively being developed.
 
-> **Project status (13 December 2026):** live early access, with real workouts already recorded. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Production SMTP, email confirmation, password reset and JWT session recovery are implemented. Registration now requires versioned terms acceptance and privacy-policy acknowledgement; the compatible SQL migration was verified before deployment. Owner reports 149/149 local integration tests; CI and both deployments succeeded for `1033149` after an intermittent email-confirmation concurrency failure on the initial CI run. Full production registration acceptance, operational privacy procedures and critical safety/reliability checks remain open in [todo.md](todo.md).
+> **Project status (19 December 2026):** live early access, not broadly promoted. The [live application](https://www.gymassistant.pl/) and [API](https://api.gymassistant.pl/) are deployed via GitHub Actions on Azure. Versioned legal-document acceptance, previous workout history and SQL Server integration tests are implemented. Free-text workout notes were removed to minimize sensitive-data collection; existing-data cleanup and privacy review remain open. CI and both deployments succeeded for `2875e5d`; owner verified template creation on production. See [todo.md](todo.md) for release gates.
 
 ## Screenshots
 
@@ -23,7 +23,7 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 - **Exercise library:** browse system exercises, search exercises in the catalog and picker, and create or edit personal exercises with muscle-group assignments.
 - **Workout templates:** create reusable training plans and adjust the included exercises and planned sets. Editing is gated on successful loading of the correct template, with retry on failure.
 - **Workout sessions:** start from a template or build a session from scratch; record sets, weights and repetitions (decimal comma or dot for weight, validated on leaving the input); resume an unfinished workout or discard it before starting another; add or remove exercises while the session is active.
-- **Training history:** review completed workouts and exercise history (dates, sets, repetitions and weights); expand a workout from an exercise's history to see its exercise list and set counts. Details are fetched on demand and cached for the current page visit. Active and discarded sessions are excluded.
+- **Training history:** review completed workouts and exercise history (dates, sets, repetitions and weights); expand a workout from an exercise's history to see its exercise list and set counts. Details are fetched on demand and cached for the current page visit. Active and discarded sessions are excluded. The active exercise view can also display sets from the latest completed workout.
 - **User accounts:** register, log in, confirm an email address before signing in, reset a forgotten password using an email link, and access only your own templates, sessions, and private exercises. System exercises are shared and read-only. New accounts store a UTC creation timestamp; pre-migration accounts retain an unknown (NULL) timestamp. New registrations require acceptance of the [terms](https://www.gymassistant.pl/terms) and acknowledgement of the [privacy policy](https://www.gymassistant.pl/privacy-policy); versions and UTC timestamps are persisted. Existing accounts are not backfilled.
 
 ## Tech stack
@@ -35,7 +35,7 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 | Frontend | React, TypeScript, Vite |
 | Authentication | ASP.NET Core Identity, JWT access tokens, refresh-token rotation, reset tokens |
 | Development email | MailKit SMTP + Mailpit (local testing only) |
-| Testing | xUnit, `WebApplicationFactory`, SQLite in-memory integration tests |
+| Testing | xUnit, `WebApplicationFactory`, SQL Server integration tests via Testcontainers |
 | API reference | OpenAPI and Scalar in Development |
 | Hosting | Azure App Service Linux B1, Azure Static Web Apps, Azure SQL Database Basic (5 DTU) |
 | CI/CD | GitHub Actions: backend build/tests, frontend build and automated deployments |
@@ -47,7 +47,7 @@ The screenshots show the current mobile layout (UI labels are in Polish).
 - **Session lifecycle:** `FinishedAt` and `DiscardedAt` distinguish completed, abandoned and active workouts. The API exposes active-session lookup and idempotent discard, rejects a second active session in the normal request flow (concurrent-request enforcement remains open), and blocks modifications to completed or discarded workouts.
 - **Active workout save coordination and recovery:** a parent-owned in-flight guard prevents overlapping writes and temporarily disables controls. The current interface separates the exercise list from set-entry details; locally edited sets are PATCHed on return to the list, and failed saves keep the details view open for retry. Finishing retains failed exercise writes for retry. Manual refresh reloads server data with confirmation before discarding unsaved local edits.
 - **Error diagnostics:** global exception middleware returns sanitized ProblemDetails for unhandled exceptions; console logging includes trace scopes. Integration coverage verifies HTTP 500 and absence of exception details.
-- **Integration testing:** real authenticated HTTP requests against a test host built with `WebApplicationFactory` and SQLite in-memory, including ownership and validation scenarios.
+- **Integration testing:** real authenticated HTTP requests against a test host built with `WebApplicationFactory` and SQL Server via Testcontainers, including ownership and validation scenarios.
 
 For implementation details, see [Authentication.md](Authentication.md) and [Api.md](Api.md).
 
@@ -97,6 +97,8 @@ The API's `appsettings.Development.json` configures `Smtp:Host=localhost`, `Smtp
 The reset URL points to the frontend origin configured by `Frontend:Origin`. Production SMTP delivery is configured and manually verified; abuse protection and failure handling remain open. Do not commit real SMTP passwords or tokens.
 
 ### Integration tests
+
+Docker must be running for SQL Server Testcontainers.
 
 ```powershell
 dotnet test backend/GymAssistant.sln
