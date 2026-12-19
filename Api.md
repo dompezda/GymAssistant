@@ -55,10 +55,12 @@ The frontend uses `fetchApi` for protected domain requests so bearer-token attac
 | POST | `/api/auth/reset-password` | Public | Resets an Identity password using a user ID and reset token |
 | POST | `/api/auth/confirm-email` | Public | Confirms an email address with an Identity token; repeated confirmation is idempotent |
 | POST | `/api/auth/resend-confirmation-email` | Public | Sends a confirmation link only for an existing unconfirmed account |
+| POST | `/api/auth/accept-documents` | Required | Accept current legal documents |
 | GET | `/api/auth/me` | Required | Returns the currently authenticated user |
 | GET | `/api/exercises` | Required | Returns system exercises plus the current user's private exercises |
 | POST | `/api/exercises` | Required | Creates a private exercise owned by the current user |
 | PATCH | `/api/exercises/{exerciseId}` | Required | Updates a private exercise owned by the current user |
+| GET | `/api/exercises/{exerciseId}/lastTraining` | Required | Latest completed training for an accessible exercise |
 | GET | `/api/exercises/{exerciseId}/history` | Required | Returns the current user's history for an accessible exercise |
 | GET | `/api/muscle-groups` | Required | Returns available muscle groups |
 | GET | `/api/workout-templates` | Required | Returns the current user's workout templates |
@@ -257,6 +259,10 @@ A valid access JWT is not required, so logout can still be attempted when the ac
 
 ---
 
+## POST `/api/auth/accept-documents`
+
+Requires authorization. Accepts `termsAccepted`, `privacyPolicyAcknowledged` (both true), `termsVersion` and `privacyPolicyVersion` (both current). Returns 200 on success or 400 for invalid flags/versions or missing user. Server records UTC timestamps for missing/outdated acknowledgements and preserves already-current dates. Login and refresh responses also include boolean `termsAccepted` and `privacyPolicyAcknowledged` flags. Domain API enforcement remains outstanding.
+
 ## GET `/api/auth/me`
 
 Returns the Identity user associated with the validated JWT.
@@ -377,6 +383,18 @@ Returns `404 Not Found` when the exercise does not exist, is owned by another us
 
 ---
 
+## GET `/api/exercises/{exerciseId}/lastTraining`
+
+Returns the current user's latest finished, non-discarded workout containing the accessible exercise, ordered by session StartedAt descending (session-exercise ID breaks ties). Sets are ordered by setNumber. Empty GUID returns 400; missing or inaccessible exercise returns 404.
+
+Example 200 response:
+
+```json
+{"startedAt":"2026-12-16T10:00:00Z","sets":[{"id":"39a38b2d-b8de-43af-b39c-487aeacb7a37","reps":8,"weight":80,"setNumber":1}]}
+```
+
+No history returns 200 with `{"startedAt":null,"sets":[]}`. Weight and reps may be null.
+
 ## GET `/api/exercises/{exerciseId}/history`
 
 Returns exercise history grouped by workout session.
@@ -441,6 +459,8 @@ Current values:
 
 # Workout templates
 
+Since `2875e5d`, free-text workout notes are not accepted as a supported request field or returned in template/session responses. Legacy database columns remain; cleanup is tracked in P0-21.
+
 All workout-template endpoints require authorization. A user can access only templates where:
 
 ```txt
@@ -457,8 +477,7 @@ Returns templates owned by the authenticated user.
 [
   {
     "id": "4eb84d11-8f8d-4e3e-9f4c-94849f7a4c71",
-    "title": "FBW A",
-    "notes": "Full body workout A"
+    "title": "FBW A"
   }
 ]
 ```
@@ -480,7 +499,6 @@ The frontend does not provide the owner id.
 ```json
 {
   "title": "FBW A",
-  "notes": "Full body workout A",
   "exercises": [
     {
       "exerciseId": "5f6c0e70-2f53-4cb4-9b20-29c9d7e48c0a",
@@ -513,7 +531,6 @@ Returns template details only when the template belongs to the authenticated use
 {
   "id": "4eb84d11-8f8d-4e3e-9f4c-94849f7a4c71",
   "title": "FBW A",
-  "notes": "Full body workout A",
   "exercises": [
     {
       "exerciseId": "5f6c0e70-2f53-4cb4-9b20-29c9d7e48c0a",
@@ -575,7 +592,6 @@ Only records with `FinishedAt != null && DiscardedAt == null` are returned.
 [
   {
     "id": "ecfd3a0e-06d8-4e4b-97f6-9dfe5e28ad79",
-    "notes": null,
     "startedAt": "2026-08-09T10:00:00Z",
     "finishedAt": "2026-08-09T10:45:00Z",
     "exerciseCount": 4,
