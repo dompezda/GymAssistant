@@ -1,6 +1,8 @@
 # GymAssistant — 1.X roadmap
 
-Updated: 17 December 2026. This is a release-direction document, not a second backlog. [todo.md](todo.md) is authoritative for task IDs, priorities and completion counts. No fixed dates or commitments beyond 1.X.
+Updated: 19 December 2026. This is a release-direction document, not a second backlog. [todo.md](todo.md) is authoritative for task IDs, priorities and completion counts. No fixed dates or commitments beyond 1.X.
+
+On 19 December `301fe07` and `2875e5d` delivered previous-workout history and removed free-text workout notes. CI and both deployments succeeded for `2875e5d`; owner verified template creation on production. Existing notes cleanup, legal review and production workout acceptance remain open. No broader release gate is closed by these changes.
 
 ## Current baseline — live early access, not broadly promoted
 
@@ -12,7 +14,7 @@ On 13 December, registration terms/privacy acknowledgement v1.0 was deployed (`f
 
 The supplied independent audit of [27eb69e](https://github.com/dompezda/GymAssistant/commit/27eb69e3917a863cf4dbe409a2f255412a5129ef) reports 21 findings (4 P0, 9 P1, 7 P2, 1 P3), with 197/197 integration tests and successful builds/deployments reported by the auditor. These are audit findings, not independent reproduction or production incident confirmation. Public promotion remains NO-GO; limited early access may continue with appropriate caution. See TODO for authoritative IDs and acceptance criteria.
 
-Stabilization order: finish independent lastTraining backend delivery and finish-confirmation quick win if ready; migrate integration tests to real SQL Server via Testcontainers (P1-25 promoted to P0), then enforce document acceptance, bind client requests to identity, make logout resilient, and protect training writes from stale versions (P0-20 demoted to P1: low likelihood in current usage, serious impact if triggered; not a standalone public-release blocker). Follow with atomic lifecycle/refresh operations, database constraints, abuse and SMTP handling, migration/restore verification, compatible deployments and regression/E2E checks. Defer new feature work including lastTraining UI. Do not add rowversion indiscriminately; protect the relevant aggregate and verify client version contracts. No architecture rewrite or release date commitment.
+Stabilization order: lastTraining backend/UI, finish confirmation and SQL Server Testcontainers migration are implemented. Complete outstanding acceptance and notes privacy cleanup (P0-21), then enforce document acceptance, bind client requests to identity, make logout resilient, and protect training writes from stale versions (P0-20 demoted to P1: low likelihood in current usage, serious impact if triggered; not a standalone public-release blocker). Follow with atomic lifecycle/refresh operations, database constraints, abuse and SMTP handling, migration/restore verification, compatible deployments and regression/E2E checks. Defer further new feature work. Do not add rowversion indiscriminately; protect the relevant aggregate and verify client version contracts. No architecture rewrite or release date commitment.
 
 ## Gate 1 — public-release blockers
 
