@@ -1,0 +1,38 @@
+.exercise-last-training-page
+{
+  border-color: var(--color-success);
+  background: var(--color-bg);
+  margin: 0;
+  padding: 12px;
+  font-size: 0.8rem;
+}
+
+.exercise-last-training-page .header-row,
+.exercise-last-training-page .row
+{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.exercise-last-training-page .header-row
+{
+    color: var(--color-text-muted);
+}
+
+.exercise-last-training-page .header
+{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.exercise-last-training-page .elem
+{
+    text-align: center;   
+}
+
+.exercise-last-training-page .last-training-button {
+    width: 110px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+}

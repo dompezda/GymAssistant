@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate, useParams} from "react-router-dom";
 import { fetchApi } from "../../../api/fetchApi";
+import { formatWorkoutDate } from "../../../utils/dateUtils";
 
 type Exercise =
 {
@@ -156,14 +157,6 @@ async function getSession(workoutSessionId:string)
     
       }
 
-function formatWorkoutDate(date: string) {
-  const workoutDate = new Date(date);
-  return workoutDate.toLocaleDateString("pl-PL", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 if(isLoading)
     return(

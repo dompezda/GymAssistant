@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchApi } from "../../../api/fetchApi";
+import { formatWorkoutDate } from "../../../utils/dateUtils";
 
 type WorkoutSession = {
 id:string;
@@ -60,7 +61,7 @@ loadSessions();
             )}
         {workoutSessions.map((elem)=>
         <article key={elem.id} className="card" onClick={()=> navigate(`/workout-sessions/${elem.id}/summary`)}>
-            <h2>Trening z dnia {new Date(elem.startedAt).toLocaleString("pl-PL")}</h2>
+            <h2>Trening z dnia {formatWorkoutDate(elem.startedAt)}</h2>
             {elem.notes ?? <p>{elem.notes}</p>}
             <p> Ilość setów {elem.setCount}</p>
             <p>Ilość ćwiczeń {elem.exerciseCount}</p>

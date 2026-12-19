@@ -1,3 +1,5 @@
+import type { LastTraining } from "../exercise/exerciseLastTraining";
+import ExerciseLastTraining from "../exercise/exerciseLastTraining";
 import WorkoutSessionSetRow from "./workoutSessionSetRow";
 
     type WorkoutSession = {
@@ -28,6 +30,8 @@ import WorkoutSessionSetRow from "./workoutSessionSetRow";
         setSession: React.Dispatch<
         React.SetStateAction<WorkoutSession | null>>
         onExerciseChanged: (exerciseId: string) => void
+        lastTraining: LastTraining | undefined | null;
+        onLastTrainingFetched: (exerciseId: string, data: LastTraining | null) => void;
     }
 
     export default function WorkoutSessionExerciseDetails({
@@ -36,6 +40,8 @@ import WorkoutSessionSetRow from "./workoutSessionSetRow";
         isSaving,
         setSession,
         onExerciseChanged,
+        lastTraining,
+        onLastTrainingFetched
     }: WorkoutSessionExerciseParams) {
        
   if (!isOpen || !exercise)
@@ -145,6 +151,11 @@ return (
     <h2 className="exercise-title">{exercise.exerciseName}</h2>
 
     <article className="exercise-card">
+      <ExerciseLastTraining
+          exerciseId={exercise.exerciseId}
+          lastTraining={lastTraining}
+          onFetched={onLastTrainingFetched}
+      />
       <div className="sets-list">
         <div className="set-row sets-header">
           <span>Seria</span>

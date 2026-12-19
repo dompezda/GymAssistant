@@ -1,4 +1,4 @@
-import {  useEffect, useRef, useState } from "react";
+import {  useCallback, useEffect, useRef, useState } from "react";
 import {  useBlocker, useNavigate, useParams } from "react-router-dom";
 import ExercisePickerModal from "../../exercises/ExercisePickerModal";
 import CreateExerciseModal from "../../exercises/CreateExerciseModal";
@@ -6,6 +6,7 @@ import { fetchApi } from "../../../api/fetchApi";
 import { RefreshCw, X } from "lucide-react";
 import WorkoutSessionExerciseDetails from "./workoutSessionExerciseDetailsPage";
 import "./workoutSessionPage.css";
+import type { LastTraining } from "../exercise/exerciseLastTraining";
 
 type WorkoutSession = {
   id: string;
@@ -38,7 +39,8 @@ export default function WorkoutSessionPage() {
   const navigate = useNavigate();
   const exercises = session?.exercises ?? [];
   const [exerciseModalMode, setExerciseModalMode] = useState<ExerciseModalMode>("closed");
-
+  const [lastTrainings, setLastTrainings] =
+    useState<Partial<Record<string, LastTraining | null>>>({});
   const isSavingRef = useRef<boolean>(false);
   const [isSaving,setIsSaving] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -95,7 +97,13 @@ async function loadSession(): Promise<boolean> {
   }
   return true;
 }
-
+const handleLastTrainingFetched = useCallback((exerciseId :string, lastTraining: LastTraining | null)=>
+{
+  setLastTrainings(prev => ({
+      ...prev,
+      [exerciseId]: lastTraining
+  }))
+},[])
 async function refreshSession(): Promise<void> {
   if(!id) return;
   if(isSavingRef.current == true) return;
@@ -132,6 +140,8 @@ useBlocker(() => {
 
   return false;
 });
+
+
 if (!session) {
   return (
     <section className="page">
@@ -343,6 +353,9 @@ if (!session) {
     
   }
 
+
+
+
   async function handleCloseExercise(): Promise<void> {
     if (isSavingRef.current || !selectedExercise) return;
 
@@ -406,6 +419,8 @@ return (
         exercise={selectedExercise}
         setSession={setSession}
         onExerciseChanged={markExerciseDirty}
+        lastTraining={lastTrainings[selectedExercise.exerciseId]}
+        onLastTrainingFetched={handleLastTrainingFetched}
       />
     ) : (
       <>
