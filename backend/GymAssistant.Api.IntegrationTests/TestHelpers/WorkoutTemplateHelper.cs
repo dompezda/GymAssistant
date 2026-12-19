@@ -17,7 +17,6 @@ public static class WorkoutTemplateHelper
         WorkoutTemplate workoutTemplate = new WorkoutTemplate
         {
             Title = $"{guid}Test Workout Template",
-            Notes = "Test Notes",
             UserId = user.Id,
             Exercises = workoutTemplateExercises
         };

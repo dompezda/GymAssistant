@@ -5,7 +5,6 @@ import "./workoutTemplatesPage.css";
 type Template={
   id: string;
   title: string;
-  notes: string | null;
 }
 
 export default function WorkoutsTemplatesPage() {
@@ -48,9 +47,6 @@ export default function WorkoutsTemplatesPage() {
             className="card template-card"
             to={`/workout-templates/${template.id}`}>
             <h2 className="card-title">{template.title}</h2>
-            {template.notes && (
-              <p className="card-text">{template.notes}</p>
-            )}
           </Link>
         ))}
       </div>

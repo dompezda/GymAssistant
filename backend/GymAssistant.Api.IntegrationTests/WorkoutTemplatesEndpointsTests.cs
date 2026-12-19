@@ -66,7 +66,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -105,7 +104,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -136,7 +134,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>()
         );
         var response = await _client.PostAsJsonAsync("/api/workout-templates", request);
@@ -161,7 +158,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -195,7 +191,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -228,7 +223,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -261,7 +255,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -304,7 +297,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Test Workout Template",
-            "Some notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -416,7 +408,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Updated Title",
-            "Updated Notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -437,7 +428,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
 
         Assert.NotNull(updatedTemplate);
         Assert.Equal("Updated Title", updatedTemplate.Title);
-        Assert.Equal("Updated Notes", updatedTemplate.Notes);
         var updatedExercise = updatedTemplate.Exercises.Single();
         Assert.Equal(exercise2.Id, updatedExercise.ExerciseId);
         Assert.Equal(5, updatedExercise.PlannedSets);
@@ -463,7 +453,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Updated Title",
-            "Updated Notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -519,7 +508,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         var request = new CreateWorkoutTemplateRequest
         (
             "Updated Title",
-            "Updated Notes",
             new List<CreateWorkoutTemplateExerciseRequest>
             {
                 new CreateWorkoutTemplateExerciseRequest
@@ -540,7 +528,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
             .FirstOrDefaultAsync(x=>x.Id==template.Id);
         Assert.NotNull(templateFromDb);
         Assert.Equal(template.Title,templateFromDb.Title);
-        Assert.Equal(template.Notes,templateFromDb.Notes);
         var templateExercise = Assert.Single(templateFromDb.Exercises);
         Assert.Equal(exercise.Id, templateExercise.ExerciseId);
         Assert.Equal(3, templateExercise.PlannedSets);
@@ -564,7 +551,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         //Act
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            "",template.Notes,
+            "",
             [
                 new CreateWorkoutTemplateExerciseRequest(exercise1.Id,3,3)
             ]
@@ -592,7 +579,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         //Act
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            template.Title,template.Notes,
+            template.Title,
             []
         );
         var res = await _client.PatchAsJsonAsync($"/api/workout-templates/{template.Id}",requestBody);
@@ -621,7 +608,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         //Act
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            template.Title,template.Notes,
+            template.Title,
             [
                 new CreateWorkoutTemplateExerciseRequest(exercise2.Id,3,3)
             ]
@@ -654,7 +641,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         //Act
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            template.Title,template.Notes,
+            template.Title,
             [
                 new CreateWorkoutTemplateExerciseRequest(exercise.Id,3,1),
                 new CreateWorkoutTemplateExerciseRequest(exercise.Id,4,2)
@@ -683,7 +670,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         //Act
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            template.Title,template.Notes,
+            template.Title,
             [
                 new CreateWorkoutTemplateExerciseRequest(exercise.Id,-2,1),
             ]
@@ -711,7 +698,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
         //Act
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            template.Title,template.Notes,
+            template.Title,
             [
                 new CreateWorkoutTemplateExerciseRequest(exercise.Id,1,1),
                 new CreateWorkoutTemplateExerciseRequest(systemExercise.Id,2,2),
@@ -727,7 +714,6 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
             .FirstOrDefaultAsync(x=>x.Id == template.Id);
         
         Assert.NotNull(templateFromDb);
-        Assert.Equal(template.Notes,templateFromDb.Notes);
         Assert.Equal(2,templateFromDb.Exercises.Count);
         Assert.Contains(
             templateFromDb.Exercises,
@@ -752,7 +738,7 @@ public class WorkoutTemplatesEndpointsTests : IClassFixture<GymAssistantWebAppli
 
         var requestBody= new CreateWorkoutTemplateRequest
         (
-            $"Test Template","notes",
+            $"Test Template",
             [
                 new CreateWorkoutTemplateExerciseRequest(exercise.Id,1,1)
             ]

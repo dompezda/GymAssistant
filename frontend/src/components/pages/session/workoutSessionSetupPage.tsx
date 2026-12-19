@@ -14,7 +14,6 @@ type DraftExercise = {
 type WorkoutTemplateDetails = {
   id: string;
   title: string;
-  notes: string | null;
   exercises: {
     exerciseId: string;
     exerciseName: string;

@@ -7,7 +7,6 @@ import ExercisePickerModal from "../../exercises/ExercisePickerModal";
 type Template={
   id: string;
   title: string;
-  notes: string | null;
   exercises: SelectedExercise[];
 }
 type SelectedExercise = {
@@ -24,7 +23,6 @@ export default function WorkoutTemplateEdit() {
 const navigate = useNavigate();
 const { id } = useParams<{ id: string }>();
 const [title, setTitle] = useState<string>("");
-const [notes, setNotes] = useState<string | null>(null);
 const [selectedExercises, setSelectedExercises] = useState<SelectedExercise[]>([]);
 const [error, setError] = useState<string | null>(null);
 const [activeModal,setActiveModal] = useState<ActiveModal>("none");
@@ -56,7 +54,6 @@ useEffect(()=>
       const data = await fetchTemplate(id);
       if (ignore) return;
       setTitle(data.title);
-      setNotes(data.notes);
       setSelectedExercises(data.exercises);
       setLoadStatus("success");
       setLoadedTemplateId(data.id);  
@@ -122,7 +119,6 @@ useEffect(()=>
         },
         body: JSON.stringify({
           title: title.trim(),
-          notes: notes,
           exercises: selectedExercises.map((x, index) => ({
             exerciseId: x.exerciseId,
             plannedSets: x.plannedSets,
@@ -210,17 +206,6 @@ return(
                 />
                 </label>
                 
-            </div>
-            <div>
-                <label>
-                    Notatki
-                                 <textarea
-              name="notes"
-              value={notes ?? ""}
-              onChange={(e) => setNotes(e.target.value)}
-            ></textarea>
-                </label>
-
             </div>
             <div>
               <button type="button" className="btn btn-secondary" onClick={() => setActiveModal("picker")}>

@@ -5,7 +5,6 @@ import { formatWorkoutDate } from "../../../utils/dateUtils";
 
 type WorkoutSession = {
 id:string;
-notes: string | null
 startedAt: string;
 finishedAt: string | null;
 exerciseCount: number;
@@ -62,7 +61,6 @@ loadSessions();
         {workoutSessions.map((elem)=>
         <article key={elem.id} className="card" onClick={()=> navigate(`/workout-sessions/${elem.id}/summary`)}>
             <h2>Trening z dnia {formatWorkoutDate(elem.startedAt)}</h2>
-            {elem.notes ?? <p>{elem.notes}</p>}
             <p> Ilość setów {elem.setCount}</p>
             <p>Ilość ćwiczeń {elem.exerciseCount}</p>
             <p>Volume {elem.totalVolume}</p>

@@ -26,7 +26,7 @@ type ActiveModal = "none" | "picker" | "create";
 export default function WorkoutTemplateExercisesPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const state = location.state as { title?: string; notes?: string, addedExercises?:SelectedExercise[] } | null;
+  const state = location.state as { title?: string;addedExercises?:SelectedExercise[] } | null;
   const [activeModal,setActiveModal] = useState<ActiveModal>("none");
   const [addedExercises, setAddedExercises] =
   useState<SelectedExercise[]>(
@@ -93,7 +93,6 @@ export default function WorkoutTemplateExercisesPage() {
         },
         body: JSON.stringify({
           title: state.title,
-          notes: state.notes,
           exercises: addedExercises.map((x,index) => ({
             exerciseId: x.exerciseId,
             plannedSets: x.plannedSets,
@@ -146,7 +145,6 @@ export default function WorkoutTemplateExercisesPage() {
             navigate("/workout-templates/create", {
               state: {
                 title: state.title,
-                notes: state.notes,
                 addedExercises
               },
             })

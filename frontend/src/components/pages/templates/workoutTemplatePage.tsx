@@ -6,7 +6,6 @@ import "./workoutTemplatesPage.css";
 type WorkoutTemplateResponseDto = {
   id: string;
   title: string;
-  notes: string | null;
   exercises: WorkoutTemplateExerciseResponseDto[];
 };
 type WorkoutTemplateExerciseResponseDto = {
@@ -23,8 +22,6 @@ export default function WorkoutTemplatePage() {
 
   const [template, setTemplate] = useState<WorkoutTemplateResponseDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
-
   useEffect(() => {
     if (!id) return;
 
@@ -62,10 +59,6 @@ export default function WorkoutTemplatePage() {
         <h1 className="page-title">{template.title}</h1>
       </div>
 
-      {template.notes && <p
-        onClick={() => setIsDescriptionExpanded(prev => !prev)}
-        className={`template-description ${isDescriptionExpanded ? "expanded" : ""}`}
-      >{template.notes}</p>}
       <button className="btn btn-primary" onClick={() => navigate(`/workout-templates/${template.id}/edit`)}>
         Edytuj
       </button>

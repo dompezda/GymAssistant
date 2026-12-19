@@ -5,7 +5,6 @@ import { fetchApi } from "../../../api/fetchApi";
 type Template = {
   id: string;
   title: string;
-  notes: string | null;
 };
 
 export default function SelectWorkoutTemplatePage() {
@@ -47,8 +46,6 @@ export default function SelectWorkoutTemplatePage() {
             to={`/workout-sessions/setup/from-template/${template.id}`}
           >
             <h2 className="card-title">{template.title}</h2>
-
-            {template.notes && <p className="card-text">{template.notes}</p>}
           </Link>
         ))}
       </div>

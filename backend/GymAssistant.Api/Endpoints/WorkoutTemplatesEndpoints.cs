@@ -18,8 +18,7 @@ public static class WorkoutTemplatesEndpoints
                 .Where(x=>x.UserId == currentUser.UserId)
                 .Select(x => new WorkoutTemplateListItemResponse(
                     x.Id,
-                    x.Title,
-                    x.Notes
+                    x.Title
                 ))
                 .ToListAsync();
 
@@ -67,9 +66,6 @@ public static class WorkoutTemplatesEndpoints
                 Id = Guid.NewGuid(),
                 UserId = currentUser.UserId,
                 Title = request.Title.Trim(),
-                Notes = string.IsNullOrWhiteSpace(request.Notes)
-                    ? null
-                    : request.Notes.Trim(),
                 Exercises = request.Exercises
                     .OrderBy(x => x.Order)
                     .Select((x, index) => new WorkoutTemplateExercise
@@ -107,7 +103,6 @@ public static class WorkoutTemplatesEndpoints
             var response = new WorkoutTemplateResponseDto(
                 workoutTemplate.Id,
                 workoutTemplate.Title,
-                workoutTemplate.Notes,
                 workoutTemplate.Exercises
                     .OrderBy(x => x.Order)
                     .Select(x => new WorkoutTemplateExerciseResponseDto(
@@ -152,11 +147,6 @@ public static class WorkoutTemplatesEndpoints
             if(template.Title != request.Title.Trim())
             {
                 template.Title = request.Title.Trim();
-            }
-
-            if(template.Notes != request.Notes)
-            {
-                template.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
             }
             if(request.Exercises.Any(x => x.PlannedSets <= 0))
             {
@@ -225,7 +215,6 @@ public static class WorkoutTemplatesEndpoints
 public record WorkoutTemplateResponseDto(
     Guid Id,
     string Title,
-    string? Notes,
     List<WorkoutTemplateExerciseResponseDto> Exercises
 );
 
@@ -237,13 +226,11 @@ public record WorkoutTemplateExerciseResponseDto(
 );
 public record WorkoutTemplateListItemResponse(
     Guid Id,
-    string Title,
-    string? Notes
+    string Title
 );
 
 public record CreateWorkoutTemplateRequest(
     string Title,
-    string? Notes,
     List<CreateWorkoutTemplateExerciseRequest> Exercises
 );
 

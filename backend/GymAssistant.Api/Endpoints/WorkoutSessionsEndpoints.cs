@@ -22,7 +22,6 @@ public static class WorkoutSessionsEndpoints
             .OrderByDescending(x=>x.StartedAt)
             .Select(session => new WorkoutSessionListItemResponse(
                     session.Id,
-                    session.Notes,
                     session.StartedAt,
                     session.FinishedAt,
                     session.Exercises.Count(),
@@ -437,7 +436,6 @@ public static class WorkoutSessionsEndpoints
 
 public record WorkoutSessionListItemResponse(
     Guid Id,
-    string? Notes,
     DateTime StartedAt,
     DateTime? FinishedAt,
     int ExerciseCount,

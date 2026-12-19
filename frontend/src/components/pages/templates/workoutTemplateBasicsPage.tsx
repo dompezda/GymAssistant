@@ -14,12 +14,10 @@ export default function WorkoutTemplateBasicsPage() {
 
   const state = location.state as {
     title?: string;
-    notes?: string;
     addedExercises?: SelectedExercise[];
   } | null;
   const navigate = useNavigate();
   const [title, setTitle] = useState(state?.title ?? "");
-  const [notes, setNotes] = useState(state?.notes ?? "");
   
 
   async function HandleSubmit(event: React.FormEvent) {
@@ -28,7 +26,6 @@ export default function WorkoutTemplateBasicsPage() {
       navigate("/workout-templates/exercises", {
         state: {
             title: title.trim(),
-            notes,
             addedExercises: state?.addedExercises ?? [],
         },
     });
@@ -55,17 +52,6 @@ export default function WorkoutTemplateBasicsPage() {
             />
           </label>
         </div>
-        <div>
-          <label>
-            Notatki
-            <textarea
-              name="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            ></textarea>
-          </label>
-        </div>
-
         <button type="submit" className="btn btn-primary">
           Dalej
         </button>
