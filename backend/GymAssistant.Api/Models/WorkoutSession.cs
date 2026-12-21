@@ -13,7 +13,6 @@ public class WorkoutSession
     public DateTime? FinishedAt { get; set; }
 
     public DateTime? DiscardedAt { get; set; }
-    public string? Notes { get; set; }
 
     public List<WorkoutSessionExercise> Exercises { get; set; } = [];
 }
