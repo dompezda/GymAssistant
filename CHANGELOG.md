@@ -1,5 +1,10 @@
 # GymAssistant — historical development notes
 
+## 21 December 2026
+
+- Remove Notes properties from WorkoutTemplate and WorkoutSession and drop both nullable columns via `20261221162949_RemoveWorkoutNotes`. Owner reports no stored notes before removal, 198/198 local tests, backend deployed before production SQL migration and preliminary successful smoke check. No independent CI/deployment or production database verification in this documentation update.
+- Close technical P0-21; consolidated legal-document alignment and historical backup/restore review remain open under P0-13/15/16. No dedicated legacy-field regression tests added. Backlog: 9 of 141 complete, 132 open (17 P0, 29 P1, 54 P2, 32 P3).
+
 ## 19 December 2026
 
 - `301fe07`: previous workout history in active exercise view, collapsible ordered sets, per-exercise cache, stale-response protection and shared Polish date formatter. Owner reports demo/build success and successful deployment; real workout acceptance pending.
