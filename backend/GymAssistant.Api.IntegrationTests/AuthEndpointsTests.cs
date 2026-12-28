@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using GymAssistant.Api.Authentication;
+using GymAssistant.Api.Configuration;
 using GymAssistant.Api.Data;
 using GymAssistant.Api.Endpoints;
 using GymAssistant.Api.Models;
@@ -1197,7 +1198,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
         var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
         AuthHelper.AuthorizeClient(_client,user,tokenService);
@@ -1228,7 +1229,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
         var req = new AcceptDocumentsRequest(termsAccepted,privacyPolicyAcknowledged,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
         AuthHelper.AuthorizeClient(_client,user,tokenService);
@@ -1267,7 +1268,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
         var req = new AcceptDocumentsRequest(true,true,termsVersion,privacyPolicyVersion);
         AuthHelper.AuthorizeClient(_client,user,tokenService);
@@ -1301,7 +1302,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
         var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
         AuthHelper.AuthorizeClient(_client,user,tokenService);
@@ -1332,7 +1333,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
         AuthHelper.AuthorizeClient(_client,user,tokenService);
         var acceptedAt = DateTime.UtcNow.AddDays(-7);
@@ -1384,7 +1385,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         SetLegalDocumentState(user,termsState,privacyPolicyState);
         await db.SaveChangesAsync();
         var req = new LoginRequest(user.Email,"Password123!");
@@ -1413,7 +1414,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await UserHelper.CreateUserAsync(userManager);
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
         using var client = _factory.CreateClient(
             new WebApplicationFactoryClientOptions
             {

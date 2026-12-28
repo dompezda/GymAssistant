@@ -14,10 +14,7 @@ public sealed class CurrentUser : ICurrentUser
     {
         get
         {
-            var userIdClaim = _httpContextAccessor.HttpContext?.User
-                .FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-
-            if (!Guid.TryParse(userIdClaim, out var userId))
+            if (!TryGetUserId(out var userId))
             {
                 throw new InvalidOperationException(
                     "The current user is not authenticated.");
@@ -25,5 +22,12 @@ public sealed class CurrentUser : ICurrentUser
 
             return userId;
         }
+    }
+
+    public bool TryGetUserId(out Guid result)
+    {
+            var userIdClaim = _httpContextAccessor.HttpContext?.User
+                .FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            return Guid.TryParse(userIdClaim,out result);
     }
 }

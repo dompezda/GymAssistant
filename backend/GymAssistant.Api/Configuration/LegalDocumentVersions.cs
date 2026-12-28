@@ -1,3 +1,4 @@
+namespace GymAssistant.Api.Configuration;
 public static class LegalDocumentVersions
 {
     public const string Terms = "1.0";

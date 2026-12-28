@@ -1,3 +1,4 @@
+using GymAssistant.Api.Authorization;
 using GymAssistant.Api.Data;
 using GymAssistant.Api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,6 @@ public static class MuscleGroupEndpoints
                     value = (int)x,
                     label = x.ToDisplayName()
                 });
-        }).RequireAuthorization();
+        }).RequireAuthorization(AuthorizationPolicies.CurrentLegalDocuments);
     }
 }

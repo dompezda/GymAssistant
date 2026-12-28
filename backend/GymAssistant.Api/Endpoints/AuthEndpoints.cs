@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using GymAssistant.Api.Authentication;
+using GymAssistant.Api.Configuration;
 using GymAssistant.Api.Data;
+using GymAssistant.Api.LegalDocuments;
 using GymAssistant.Api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +27,8 @@ public static class AuthEndpoints
             IRefreshTokenService refreshTokenService,
             IOptions<RefreshTokenOptions> refreshTokenOptions,
             IAccessTokenService tokenService,
-            ILoggerFactory loggerFactory) =>
+            ILoggerFactory loggerFactory,
+            ILegalDocumentService legalDocumentService) =>
         {
             var log = loggerFactory.CreateLogger("AuthEndpoints");
             var totalStopwatch = Stopwatch.StartNew();
@@ -79,8 +82,7 @@ public static class AuthEndpoints
                         new { code = "EmailNotConfirmed" },
                         statusCode: StatusCodes.Status403Forbidden);
                 }
-
-
+            
                 currentStep = "RefreshTokenGeneration";
                 operationStopwatch.Restart();
 
@@ -133,16 +135,12 @@ public static class AuthEndpoints
 
                 currentStep = "Completed";
 
-                bool termsAccepted = user.TermsAcceptedAt != null 
-                    && LegalDocumentVersions.Terms == user.TermsVersion;
-
-                bool privacyPolicyAcknowledged = user.PrivacyPolicyAcknowledgedAt != null 
-                    && LegalDocumentVersions.PrivacyPolicy == user.PrivacyPolicyVersion;
+                var legal = legalDocumentService.GetStatus(user);
                 return Results.Ok(new LoginResponse(
                     accessToken.AccessToken,
                     accessToken.ExpiresAtUtc,
-                    termsAccepted,
-                    privacyPolicyAcknowledged));
+                    legal.TermsAccepted,
+                    legal.PrivacyPolicyAcknowledged));
             }
             finally
             {
@@ -189,7 +187,8 @@ public static class AuthEndpoints
             AppDbContext dbContext,
             UserManager<ApplicationUser> userManager,
             IAccessTokenService accessTokenService,
-            IOptions<RefreshTokenOptions> refreshTokenOptions) =>
+            IOptions<RefreshTokenOptions> refreshTokenOptions,
+            ILegalDocumentService documentService) =>
             {
             if (!request.Cookies.TryGetValue("refreshToken", out var refreshToken)
             || string.IsNullOrWhiteSpace(refreshToken))
@@ -242,17 +241,13 @@ public static class AuthEndpoints
             });
 
 
-            bool termsAccepted = user.TermsAcceptedAt != null 
-                && LegalDocumentVersions.Terms == user.TermsVersion;
-
-            bool privacyPolicyAcknowledged = user.PrivacyPolicyAcknowledgedAt != null 
-                && LegalDocumentVersions.PrivacyPolicy == user.PrivacyPolicyVersion;
+            var legal = documentService.GetStatus(user);
             var accessToken = accessTokenService.CreateToken(user);
             return Results.Ok(new LoginResponse(
                 accessToken.AccessToken,
                 accessToken.ExpiresAtUtc,
-                termsAccepted,
-                privacyPolicyAcknowledged));
+                legal.TermsAccepted,
+                legal.PrivacyPolicyAcknowledged));
             });
 
 

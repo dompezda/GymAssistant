@@ -65,12 +65,8 @@ loadSessions();
             <p>Ilość ćwiczeń {elem.exerciseCount}</p>
             <p>Volume {elem.totalVolume}</p>
             <p>Czas trwania {elem.durationMinutes} min</p>
-          </article>
-        
-
-        
+        </article>
         )}            
-
         </section>
     );
 }

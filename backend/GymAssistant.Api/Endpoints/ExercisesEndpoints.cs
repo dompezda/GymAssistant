@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using GymAssistant.Api.Authentication;
+using GymAssistant.Api.Authorization;
 using GymAssistant.Api.Data;
 using GymAssistant.Api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ public static class ExercisesEndpoints {
 
 
     var group = app.MapGroup("/api/exercises")
-    .RequireAuthorization();
+    .RequireAuthorization(AuthorizationPolicies.CurrentLegalDocuments);
     group.MapGet("", async (AppDbContext db, ICurrentUser currentUser) => {
       var exercises = await db.Exercises
         .Where(x=>x.OwnerUserId==currentUser.UserId || x.IsSystem)

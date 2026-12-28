@@ -1,4 +1,5 @@
 using GymAssistant.Api.Authentication;
+using GymAssistant.Api.Authorization;
 using GymAssistant.Api.Data;
 using GymAssistant.Api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ public static class WorkoutSessionsEndpoints
     {
 
         var group = app.MapGroup("/api/workout-sessions")
-            .RequireAuthorization();
+            .RequireAuthorization(AuthorizationPolicies.CurrentLegalDocuments);
 
         group.MapGet("",async(
             AppDbContext db,

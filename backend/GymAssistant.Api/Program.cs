@@ -9,6 +9,9 @@ using GymAssistant.Api.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using GymAssistant.Api.LegalDocuments;
+using Microsoft.AspNetCore.Authorization;
+using GymAssistant.Api.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddSimpleConsole(options =>
@@ -120,7 +123,8 @@ builder.Services
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-
+builder.Services.AddScoped<ILegalDocumentService, LegalDocumentService>();
+builder.Services.AddScoped<IAuthorizationHandler, CurrentLegalDocumentsHandler>();
 builder.Services.Configure<SmtpOptions>(
     builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IEmailSender, EmailSender>();
@@ -135,7 +139,12 @@ builder.Services.AddSingleton<
     IRefreshTokenService,
     RefreshTokenService>();
 
-
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AuthorizationPolicies.CurrentLegalDocuments, policy =>
+        policy.RequireAuthenticatedUser()
+              .AddRequirements(new CurrentLegalDocumentsRequirement()));
+});
 
 var app = builder.Build();
 
