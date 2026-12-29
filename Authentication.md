@@ -46,7 +46,7 @@ The current application therefore treats email as the user-facing login identifi
 
 Since `b0afefb` (11 December 2026), `ApplicationUser.CreatedAt` is a nullable `DateTime` initialized with `DateTime.UtcNow` in the application. The SQL Server migration adds `AspNetUsers.CreatedAt` as nullable `datetime2` without a database default or backfill; pre-existing accounts retain NULL (unknown registration date). That timestamp change did not alter the registration contract. Owner verified the new-account timestamp and legacy NULL values on production on 12 December; targeted regression coverage remains open.
 
-Legal-document acceptance also stores `TermsAcceptedAt` and `PrivacyPolicyAcknowledgedAt` using the same server UTC timestamp, and `TermsVersion`/`PrivacyPolicyVersion` using server constants. The migration adds nullable `datetime2` and `nvarchar(32)` fields; legacy accounts retain NULL. Acknowledgement of the privacy policy is not consent to processing. Existing-user acceptance and future version-change handling remain open.
+Legal-document acceptance also stores `TermsAcceptedAt` and `PrivacyPolicyAcknowledgedAt` using the same server UTC timestamp, and `TermsVersion`/`PrivacyPolicyVersion` using server constants. The migration adds nullable `datetime2` and `nvarchar(32)` fields; legacy accounts retain NULL. Acknowledgement of the privacy policy is not consent to processing. Existing-user acceptance and version-change enforcement are implemented as of 29 December 2026; production acceptance and consolidated legal review remain open.
 
 Identity configuration currently requires:
 
@@ -194,6 +194,8 @@ Because `VITE_` variables are exposed to browser code, `VITE_API_URL` must conta
 ## Frontend request and retry flow
 
 Protected domain requests use `frontend/src/api/fetchApi.ts`.
+
+Since 29 December, `fetchWithAuth` handles bearer attachment and the existing 401 refresh/retry flow. `fetchApi` inspects its final response, including retries, and recognizes HTTP 403 with `LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED` using a cloned response. It emits `legalDocumentsAcceptanceRequired`; AppLayout listens with effect cleanup, redirects to `/documents-acceptance` and preserves pathname, search and hash in navigation state. The acceptance page returns to that URL (or `/main-menu`) using history replacement. Current-document enforcement is server-side; `/api/auth/me` and `/api/auth/accept-documents` remain accessible with a valid JWT even when documents are outdated. Blocked writes are not replayed automatically; unsaved component state may be lost on redirect.
 
 The wrapper:
 
