@@ -139,12 +139,17 @@ builder.Services.AddSingleton<
     IRefreshTokenService,
     RefreshTokenService>();
 
+builder.Services.AddSingleton<
+    IAuthorizationMiddlewareResultHandler,
+    CustomAuthorizationResultHandler>();
+
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthorizationPolicies.CurrentLegalDocuments, policy =>
         policy.RequireAuthenticatedUser()
               .AddRequirements(new CurrentLegalDocumentsRequirement()));
 });
+
 
 var app = builder.Build();
 

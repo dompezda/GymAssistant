@@ -4,7 +4,9 @@ import {
   RouterProvider,
   Route,
   Navigate,
-  Outlet
+  Outlet,
+  useNavigate,
+  useLocation
 } from "react-router-dom";
 import MainMenu from "./components/mainMenu/mainMenu";
 import ExercisesPage from "./components/pages/exercise/exercisesPage";
@@ -34,6 +36,7 @@ import ConfirmEmailPage from "./components/pages/confirmEmailPage";
 import PrivacyPolicyPage from "./components/pages/legal/privacyPolicyPage";
 import TermsPage from "./components/pages/legal/termsPage";
 import DocumentsAcceptancePage from "./components/pages/documentsAcceptancePage";
+import { useEffect } from "react";
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -77,6 +80,30 @@ const router = createBrowserRouter(
 );
 
 function AppLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  
+  useEffect(()=>
+  {
+    const handler = () =>
+    {
+      navigate("/documents-acceptance", {
+      replace:true,
+      state: {
+          termsAccepted: false,
+          privacyPolicyAcknowledged: false,
+          returnTo: location.pathname + location.search + location.hash
+        },
+      });
+    }
+    if(location.pathname !== "/documents-acceptance")
+      window.addEventListener("legalDocumentsAcceptanceRequired", handler);
+    return ()=>
+    {
+      window.removeEventListener("legalDocumentsAcceptanceRequired", handler);
+    }
+  },[navigate, location.pathname, location.search, location.hash])
   return (
     <main className="app">
       <Outlet />

@@ -7,7 +7,7 @@ import { fetchApi } from "../../api/fetchApi";
 export default function DocumentsAcceptancePage() {
     const navigate = useNavigate();
     const location = useLocation();
-    const state = location.state as { termsAccepted: boolean, privacyPolicyAcknowledged:boolean } | null;
+    const state = location.state as { termsAccepted: boolean, privacyPolicyAcknowledged:boolean, returnTo?:string } | null;
     const [termsAccepted, setTermsAccepted] = useState(state?.termsAccepted ?? false);
     const [privacyPolicyAcknowledged, setPrivacyPolicyAcknowledged] = useState(state?.privacyPolicyAcknowledged ?? false);
     const isConfirmingRef = useRef<boolean>(false);
@@ -36,7 +36,9 @@ export default function DocumentsAcceptancePage() {
             
             if(res.ok)
             {
-                navigate("/main-menu");
+                navigate(state?.returnTo ?? "/main-menu", {
+                    replace: true
+                });
             }
             else
             {
@@ -46,7 +48,7 @@ export default function DocumentsAcceptancePage() {
         }
         catch
         {
-            setError("test");
+            setError("Błąd przy akceptacji");
         }
         finally
         {
@@ -98,7 +100,7 @@ export default function DocumentsAcceptancePage() {
             </label>
             </div>
             <button disabled={isConfirming} className="btn btn-primary" type="submit">
-                {isConfirming ? "Zapisywanie..." : "Zaackeptuj"}
+                {isConfirming ? "Zapisywanie..." : "Zaakceptuj"}
             </button>
         </form>
             

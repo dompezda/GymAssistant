@@ -1,8 +1,13 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using GymAssistant.Api.Authentication;
+using GymAssistant.Api.Configuration;
 using GymAssistant.Api.Data;
+using GymAssistant.Api.Endpoints;
 using GymAssistant.Api.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 [Collection("DbCollection")]
 public class LegalDocumentsAuthorizationTests : IClassFixture<GymAssistantWebApplicationFactory>
@@ -60,6 +65,9 @@ public class LegalDocumentsAuthorizationTests : IClassFixture<GymAssistantWebApp
 
         //Assert
         Assert.Equal(HttpStatusCode.Forbidden,res.StatusCode);
+         var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var code = body.GetProperty("code");
+        Assert.Equal("LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED",code.GetString());
     }
 
     [Theory]
@@ -86,6 +94,9 @@ public class LegalDocumentsAuthorizationTests : IClassFixture<GymAssistantWebApp
 
         //Assert
         Assert.Equal(HttpStatusCode.Forbidden,res.StatusCode);
+         var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var code = body.GetProperty("code");
+        Assert.Equal("LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED",code.GetString());
     }
 
     [Theory]
@@ -109,8 +120,47 @@ public class LegalDocumentsAuthorizationTests : IClassFixture<GymAssistantWebApp
 
         //Act
         var res = await _client.GetAsync("/api/exercises");
-
         //Assert
         Assert.Equal(HttpStatusCode.Forbidden,res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var code = body.GetProperty("code");
+        Assert.Equal("LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED",code.GetString());
     }
+
+    [Fact]
+    public async Task ProtectedEndpoint_ShouldReturnOk_AfterAcceptingCurrentLegalDocuments()
+    {
+        //Arrange
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var tokenService = scope.ServiceProvider.GetRequiredService<IAccessTokenService>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await UserHelper.CreateUserAsync(userManager);
+        user.TermsAcceptedAt = null;
+        user.TermsVersion = "outdated";
+        user.PrivacyPolicyAcknowledgedAt = null;
+        user.PrivacyPolicyVersion = "outdated";
+        await db.SaveChangesAsync();
+        AuthHelper.AuthorizeClient(_client,user,tokenService);
+
+        //Act
+        var res = await _client.GetAsync("/api/exercises");
+        Assert.Equal(HttpStatusCode.Forbidden,res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var code = body.GetProperty("code");
+        Assert.Equal("LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED",code.GetString());
+        var req = new AcceptDocumentsRequest(true,true,LegalDocumentVersions.Terms,LegalDocumentVersions.PrivacyPolicy);
+        var acceptRes = await _client.PostAsJsonAsync("/api/auth/accept-documents",req);
+        Assert.Equal(HttpStatusCode.OK,acceptRes.StatusCode);
+        db.ChangeTracker.Clear();
+        var userAfterUpdate = await db.Users.FirstOrDefaultAsync(x=>x.Id == user.Id);
+        Assert.NotNull(userAfterUpdate);
+        Assert.NotNull(userAfterUpdate.TermsAcceptedAt);
+        Assert.NotNull(userAfterUpdate.PrivacyPolicyAcknowledgedAt);
+        Assert.Equal(LegalDocumentVersions.Terms,userAfterUpdate.TermsVersion);
+        Assert.Equal(LegalDocumentVersions.PrivacyPolicy,userAfterUpdate.PrivacyPolicyVersion);
+        var reqExercises = await _client.GetAsync("/api/exercises");
+        Assert.Equal(HttpStatusCode.OK, reqExercises.StatusCode); 
+    }
+
 }

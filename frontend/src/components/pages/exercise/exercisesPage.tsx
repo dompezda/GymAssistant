@@ -20,6 +20,7 @@ export default function ExercisesPage() {
     const [searchText, setSearchText] = useState("");
     const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
     
+    
 async function fetchExercises(): Promise<Exercise[]> {
   const response = await fetchApi("/api/exercises");
 
