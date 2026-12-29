@@ -41,6 +41,18 @@ Current data rules:
 
 The frontend uses `fetchApi` for protected domain requests so bearer-token attachment, refresh and one-time retry are centralized.
 
+### Current legal documents
+
+Domain endpoints (exercises, muscle groups, workout templates and workout sessions) require an authenticated user whose persisted terms and privacy-policy versions match the current backend constants and whose acceptance/acknowledgement dates are present. A missing or invalid JWT returns 401; failure of the current-document requirement returns HTTP 403 with JSON:
+
+```json
+{ "code": "LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED" }
+```
+
+Other authorization failures retain their normal handling. `GET /api/auth/me` and `POST /api/auth/accept-documents` remain JWT-protected but do not require current documents; login, refresh, logout and recovery retain their existing authentication requirements. Acceptance restores domain access without issuing a new JWT. The frontend inspects the final response after any authentication retry and redirects to `/documents-acceptance` only for this specific error code. It returns to the previous URL after successful acceptance, without automatically replaying a blocked write.
+
+In the endpoint table below, Required means a valid JWT and, for domain endpoints, current legal documents.
+
 ---
 
 ## Endpoint overview
