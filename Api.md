@@ -459,7 +459,7 @@ Current values:
 
 # Workout templates
 
-Since `2875e5d`, free-text workout notes are not accepted as a supported request field or returned in template/session responses. Legacy database columns remain; cleanup is tracked in P0-21.
+Since `2875e5d`, free-text workout notes are not accepted as a supported request field or returned in template/session responses. The corresponding entity properties and database columns were removed on 21 December 2026 via `20261221162949_RemoveWorkoutNotes`. Notes are not part of the supported API contract.
 
 All workout-template endpoints require authorization. A user can access only templates where:
 
