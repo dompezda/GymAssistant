@@ -1,5 +1,12 @@
 # GymAssistant — historical development notes
 
+## 23–29 December 2026
+
+- `8e4e3c0` and `0448d3b`: enforce current legal-document versions and acceptance dates through the backend authorization policy; preserve JWT-only access to the acceptance and identity endpoints and normal authentication/recovery flows. Return HTTP 403 with code `LEGAL_DOCUMENTS_ACCEPTANCE_REQUIRED` for the failed legal requirement; unauthenticated requests remain 401.
+- Refactor frontend request handling into `fetchWithAuth` and `fetchApi`; inspect the final response including retries, clone the response before parsing, and dispatch an event handled by AppLayout. Redirect to document acceptance with the current URL as returnTo, then return using history replacement. Do not automatically replay blocked writes.
+- Twelve authorization test cases cover missing JWT, current documents, missing acknowledgements/dates, outdated versions and access restored after acceptance with the same JWT. Owner reports 210 local tests and successful manual redirect/return, browser Back, concurrent 403 responses, page refresh and missing-access-token recovery including 401 → refresh → 403.
+- CI #62 (52511094981), frontend #53 (52511095054) and backend #36 (52511095211) succeeded for merge `b08a57c`. Production smoke check of this change is not yet reported. Technical enforcement is implemented; broader P0-15 legal/operational review and production acceptance remain open. Redirecting from active workout screens can lose unsaved component state; track this in workout UX/reliability work. No legal sign-off.
+
 ## 21 December 2026
 
 - Remove Notes properties from WorkoutTemplate and WorkoutSession and drop both nullable columns via `20261221162949_RemoveWorkoutNotes`. Owner reports no stored notes before removal, 198/198 local tests, backend deployed before production SQL migration and preliminary successful smoke check. No independent CI/deployment or production database verification in this documentation update.
