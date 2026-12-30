@@ -72,6 +72,7 @@ public class GymAssistantWebApplicationFactory : WebApplicationFactory<Program>
         {
             var dictionary = new Dictionary<string, string?>
             {
+                { "Frontend:Origin", "https://localhost:5173" },
                 { "Jwt:Issuer", "https://localhost:5001" },
                 { "Jwt:Audience", "https://localhost:5001" },
                 { "Jwt:SigningKey", "jakiś-długi-testowy-klucz-minimum-32-bajty" },
@@ -87,5 +88,17 @@ public class GymAssistantWebApplicationFactory : WebApplicationFactory<Program>
 
         dbContext.Database.Migrate();
         return host;
+    }
+
+    public HttpClient CreateTrustedClient(WebApplicationFactoryClientOptions? options = null)
+    {
+        var client = options is null
+            ? CreateClient()
+            : CreateClient(options);
+        var configuration = Services.GetRequiredService<IConfiguration>();
+        var origin = configuration["Frontend:Origin"]
+            ?? throw new InvalidOperationException("Missing test frontend origin.");
+        client.DefaultRequestHeaders.Add("Origin",origin);
+        return client;
     }
 }

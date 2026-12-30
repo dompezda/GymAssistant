@@ -976,7 +976,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         var user = await UserHelper.CreateUserAsync(
             userManager, password, confirmEmail: true);
 
-        using var client = _factory.CreateClient(
+        using var client = _factory.CreateTrustedClient(
             new WebApplicationFactoryClientOptions
             {
                 HandleCookies = false
@@ -1415,7 +1415,7 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
-        using var client = _factory.CreateClient(
+        using var client = _factory.CreateTrustedClient(
             new WebApplicationFactoryClientOptions
             {
                 HandleCookies = false

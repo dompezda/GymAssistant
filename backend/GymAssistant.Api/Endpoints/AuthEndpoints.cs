@@ -178,7 +178,7 @@ public static class AuthEndpoints
             
             response.Cookies.Delete("refreshToken");
             return Results.NoContent();
-        });
+        }).AddEndpointFilter<TrustedOriginFilter>();
 
         group.MapPost("/refresh", async (
             HttpRequest request,
@@ -248,7 +248,7 @@ public static class AuthEndpoints
                 accessToken.ExpiresAtUtc,
                 legal.TermsAccepted,
                 legal.PrivacyPolicyAcknowledged));
-            });
+            }).AddEndpointFilter<TrustedOriginFilter>();
 
 
         group.MapPost("/forgot-password",async(
