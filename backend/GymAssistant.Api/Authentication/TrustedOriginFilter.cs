@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Authentication;
-
 public class TrustedOriginFilter : IEndpointFilter
 {
     private readonly string _frontendOrigin;

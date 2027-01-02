@@ -1444,6 +1444,104 @@ public async Task ResetPassword_ShouldRejectAlreadyUsedToken()
         Assert.Equal(expectedPrivacyPolicyAcknowledged,body.PrivacyPolicyAcknowledged);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://evil.example")]
+    [InlineData("http://localhost:5173")]
+    [InlineData("https://localhost:5174")]
+    [InlineData("null")]
+    public async Task Refresh_ShouldReturnForbidden_WhenOriginIsMissingOrUntrusted(
+    string? origin)
+    {
+     //Arrange
+     using var scope = _factory.Services.CreateScope();
+     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+     var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
+     using var client = _factory.CreateClient(
+        new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = false
+        });
+    var loginReq = new LoginRequest(user.Email!, "Password123!");
+    var response = await client.PostAsJsonAsync("/api/auth/login", loginReq);
+    Assert.True(response.Headers.Contains("Set-Cookie"));
+    Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+    Assert.True(response.Headers.TryGetValues(
+        "Set-Cookie", out var cookies));
+
+    var cookie = Assert.Single(
+        cookies, x => x.StartsWith("refreshToken="));
+    var refreshToken = await db.RefreshTokens.AsNoTracking().Where(x => x.UserId == user.Id).ToListAsync();
+    var token = Assert.Single(refreshToken);
+    Assert.Null(token.RevokedAtUtc);
+    //Act
+    var request = new HttpRequestMessage(
+        HttpMethod.Post, "/api/auth/refresh");
+    if (origin is not null)
+    {
+        request.Headers.Add("Origin", origin);
+    }
+    request.Headers.Add("Cookie", cookie.Split(';')[0]);
+    var res = await client.SendAsync(request);
+    
+    //Assert   
+    Assert.Equal(HttpStatusCode.Forbidden,res.StatusCode);
+    Assert.False(res.Headers.Contains("Set-Cookie"));
+    var refreshTokenAfter = await db.RefreshTokens.AsNoTracking().Where(x => x.UserId == user.Id).ToListAsync();
+    var tokenAfter = Assert.Single(refreshTokenAfter);
+    Assert.Null(tokenAfter.RevokedAtUtc);
+    }
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://evil.example")]
+    [InlineData("http://localhost:5173")]
+    [InlineData("https://localhost:5174")]
+    [InlineData("null")]
+    public async Task Logout_ShouldReturnForbidden_WhenOriginIsMissingOrUntrusted(
+    string? origin)
+    {
+        //Arrange
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await UserHelper.CreateUserAsync(userManager, termsAccepted:false,privacyPolicyAcknowledged:false);
+        using var client = _factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                HandleCookies = false
+            });
+        var loginReq = new LoginRequest(user.Email!, "Password123!");
+        var response = await client.PostAsJsonAsync("/api/auth/login", loginReq);
+        Assert.True(response.Headers.Contains("Set-Cookie"));
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        Assert.True(response.Headers.TryGetValues(
+            "Set-Cookie", out var cookies));
+
+        var cookie = Assert.Single(
+            cookies, x => x.StartsWith("refreshToken="));
+        var refreshToken = await db.RefreshTokens.AsNoTracking().Where(x => x.UserId == user.Id).ToListAsync();
+        var token = Assert.Single(refreshToken);
+        Assert.Null(token.RevokedAtUtc);
+        //Act
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post, "/api/auth/logout");
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+        request.Headers.Add("Cookie", cookie.Split(';')[0]);
+        var res = await client.SendAsync(request);
+        
+        //Assert   
+        Assert.Equal(HttpStatusCode.Forbidden,res.StatusCode);
+        Assert.False(res.Headers.Contains("Set-Cookie"));
+        var refreshTokenAfter = await db.RefreshTokens.AsNoTracking().Where(x => x.UserId == user.Id).ToListAsync();
+        var tokenAfter = Assert.Single(refreshTokenAfter);
+        Assert.Equal(token.Id, tokenAfter.Id);
+        Assert.Null(tokenAfter.RevokedAtUtc);
+    }
+
     private static void SetLegalDocumentState(
         ApplicationUser user,
         DocumentAcceptanceState termsState,
